@@ -8,7 +8,6 @@ const patches = {
         [
           "  const tbody = v.querySelector('.table-wrap table tbody');",
           "  if (!tbody) return;",
-          "  const saleHeads = Array.from(tbody.closest('table').querySelectorAll('thead th'), th => th.textContent.trim());",
           "  const bindSales = root => {",
           "    $$('[data-print]', root).forEach(b => b.onclick = () => printReceipt(S().sales.find(x => x.id === b.dataset.print)));",
           "    $$('[data-ret-items-toggle]', root).forEach(b => b.onclick = () => {",
@@ -60,21 +59,26 @@ const patches = {
           "      const canReturnInvoice = canManage() && !x.pending && DB.online && !DB.isOffline;",
           "      const returnItemPanel = canManage() && x.items.length > 1 ? `<tr class=\"sale-return-panel-row\" data-ret-items-panel=\"${esc(x.id)}\" hidden><td colspan=\"9\" data-label=\"\"><div class=\"sale-return-panel\" id=\"sale-return-items-${esc(x.id)}\">",
           "      </div></td></tr>` : '';",
-          "      return `<tr><td><b>${esc(x.no)}</b>${x.returns?.length ? ' <span class=\"badge warn\" title=\"تم إرجاع أصناف من الفاتورة\">مرتجع جزئياً</span>' : ''}${x.pending ? ' <span class=\"badge warn\" title=\"تمت بدون إنترنت — بانتظار الرفع\">⏳</span>' : x.offline ? ' <span class=\"badge\" title=\"بيعت أثناء انقطاع الإنترنت\">أوفلاين</span>' : ''}</td><td>${fmtDT(x.date)}</td><td class=\"small\">${x.items.map(i => `${esc(i.name)} ×${i.qty}${i.unitLabel ? ` ${esc(i.unitLabel)}` : ''}`).join('، ') || '—'}${x.returns?.flatMap(r => r.items || []).map(i => `<div class=\"text-danger small\">${I.undo} مسترجع: ${esc(i.name)} ×${esc(i.qty)} ${esc(i.unitLabel)}</div>`).join('') || ''}</td><td class=\"small\">${esc(x.customerName) || '—'}</td><td class=\"small\">${esc(x.userName) || '—'}</td><td><span class=\"badge ${x.method === 'آجل' ? 'danger' : ''}\">${esc(x.method)}</span>${x.due ? `<div class=\"small\" style=\"color:var(--danger)\">دين ${money(x.due)}</div>` : ''}</td><td>${saleExtraAmount(x) ? money(saleExtraAmount(x)) : '—'}</td><td><b>${money(x.total)}</b></td>",
-          "      <td><div class=\"row\" style=\"flex-wrap:nowrap\"><button class=\"btn sm icon\" data-print=\"${esc(x.id)}\">${I.print}</button>${canManage() ? `${x.items.length > 1 ? `<button class=\"btn sm ghost\" type=\"button\" data-ret-items-toggle aria-expanded=\"false\" aria-controls=\"sale-return-items-${esc(x.id)}\" ${canReturnInvoice ? '' : 'disabled'}>إرجاع صنف</button>` : ''}<button class=\"btn sm icon danger\" data-ret=\"${esc(x.id)}\" title=\"إرجاع الفاتورة كاملة للمخزون\" ${canReturnInvoice ? '' : 'disabled'}>${I.undo}</button>` : ''}</div></td></tr>${returnItemPanel}`;",
+          "      return `<tr><td data-label=\"#\"><b>${esc(x.no)}</b>${x.returns?.length ? ' <span class=\"badge warn\" title=\"تم إرجاع أصناف من الفاتورة\">مرتجع جزئياً</span>' : ''}${x.pending ? ' <span class=\"badge warn\" title=\"تمت بدون إنترنت — بانتظار الرفع\">⏳</span>' : x.offline ? ' <span class=\"badge\" title=\"بيعت أثناء انقطاع الإنترنت\">أوفلاين</span>' : ''}</td><td data-label=\"التاريخ\">${fmtDT(x.date)}</td><td data-label=\"الأصناف\" class=\"small\">${x.items.map(i => `${esc(i.name)} ×${i.qty}${i.unitLabel ? ` ${esc(i.unitLabel)}` : ''}`).join('، ') || '—'}${x.returns?.flatMap(r => r.items || []).map(i => `<div class=\"text-danger small\">${I.undo} مسترجع: ${esc(i.name)} ×${esc(i.qty)} ${esc(i.unitLabel)}</div>`).join('') || ''}</td><td data-label=\"الزبون\" class=\"small\">${esc(x.customerName) || '—'}</td><td data-label=\"الكاشير\" class=\"small\">${esc(x.userName) || '—'}</td><td data-label=\"الدفع\"><span class=\"badge ${x.method === 'آجل' ? 'danger' : ''}\">${esc(x.method)}</span>${x.due ? `<div class=\"small\" style=\"color:var(--danger)\">دين ${money(x.due)}</div>` : ''}</td><td data-label=\"الزيادة على المجموع\">${saleExtraAmount(x) ? money(saleExtraAmount(x)) : '—'}</td><td data-label=\"الإجمالي\"><b>${money(x.total)}</b></td>",
+          "      <td data-label=\"\"><div class=\"row\" style=\"flex-wrap:nowrap\"><button class=\"btn sm icon\" data-print=\"${esc(x.id)}\">${I.print}</button>${canManage() ? `${x.items.length > 1 ? `<button class=\"btn sm ghost\" type=\"button\" data-ret-items-toggle aria-expanded=\"false\" aria-controls=\"sale-return-items-${esc(x.id)}\" ${canReturnInvoice ? '' : 'disabled'}>إرجاع صنف</button>` : ''}<button class=\"btn sm icon danger\" data-ret=\"${esc(x.id)}\" title=\"إرجاع الفاتورة كاملة للمخزون\" ${canReturnInvoice ? '' : 'disabled'}>${I.undo}</button>` : ''}</div></td></tr>${returnItemPanel}`;",
           "",
           "  };",
-          "  // Render the first screen immediately, then yield between batches. Keep all invoices for export.",
-          "  let cursor = 0;",
+          "  // Keep the first screen responsive. Parse off the live table, then commit in",
+          "  // larger groups to avoid reflowing all preceding rows on each animation frame.",
+          "  let cursor = 0, nextFlush = 40;",
+          "  const pending = document.createDocumentFragment();",
           "  const appendSales = () => {",
           "    if (!tbody.isConnected) return;",
+          "    const end = Math.min(list.length, nextFlush, cursor + 400);",
           "    const chunk = document.createElement('tbody');",
-          "    const end = Math.min(list.length, cursor + (cursor ? 200 : 40));",
           "    chunk.innerHTML = list.slice(cursor, end).map(saleRow).join('');",
-          "    for (const td of chunk.querySelectorAll('td:not([data-label])')) td.setAttribute('data-label', saleHeads[td.cellIndex] || '');",
           "    bindSales(chunk);",
-          "    tbody.append(...chunk.children);",
+          "    pending.append(...chunk.children);",
           "    cursor = end;",
+          "    if (cursor === nextFlush || cursor === list.length) {",
+          "      tbody.append(pending);",
+          "      nextFlush = cursor === 40 ? 800 : cursor + 3200;",
+          "    }",
           "    if (cursor < list.length) requestAnimationFrame(appendSales);",
           "  };",
           "  appendSales();"
@@ -91,7 +95,11 @@ const patches = {
         3239,
         1,
         [
-          "  $$('[data-count]').forEach(inp => { inp.oninput = () => { updDiff(inp); progress(); }; if (inp.value !== '') updDiff(inp); });"
+          "  const countBody = body.querySelector('tbody');",
+          "  countBody.oninput = event => {",
+          "    if (event.target.matches('[data-count]')) { updDiff(event.target); progress(); }",
+          "  };",
+          "  for (const inp of countBody.querySelectorAll('[data-count]:not([value=\"\"])')) updDiff(inp);"
         ]
       ],
       [
@@ -99,6 +107,15 @@ const patches = {
         1,
         [
           "    const cell = inp.closest('tr').querySelector('[data-diff]'), sys = +inp.dataset.sys;"
+        ]
+      ],
+      [
+        3212,
+        3,
+        [
+          "    <td data-label=\"المنتج\"><div class=\"row\" style=\"flex-wrap:nowrap\">${thumb(p)}<b>${esc(p.name)}</b></div></td><td data-label=\"الدفعة\" class=\"small\">${esc(b.batchNo) || '—'}</td>",
+          "    <td data-label=\"الانتهاء\"><span class=\"badge ${e.cls}\">${b.expiry ? fmtDate(b.expiry) : 'بدون'}</span></td><td data-label=\"بالنظام\"><b>${esc(stockLabel(p, b.qty))}</b></td>",
+          "    <td data-label=\"الفعلي\"><input style=\"width:90px\" data-count=\"${esc(b.id)}\" data-sys=\"${b.qty}\" inputmode=\"numeric\" aria-label=\"الكمية الفعلية ل ${esc(p.name)} بوحدة ${esc(p.subUnit || p.unit || 'وحدة')}\" value=\"${counts[b.id] ?? ''}\"><span class=\"small muted\">${esc(p.subUnit || p.unit || 'وحدة')}</span></td><td data-label=\"الفرق\" data-diff=\"${esc(b.id)}\">—</td></tr>`; }).join('')}"
         ]
       ],
       [
@@ -124,9 +141,15 @@ const patches = {
         ]
       ],
       [
-        112,
-        1,
+        111,
+        2,
         [
+          "const dayFormat = new Intl.DateTimeFormat('en-GB');",
+          "const fmtDate = d => {",
+          "  if (!d) return '—';",
+          "  const date = new Date(d);",
+          "  return Number.isNaN(date.getTime()) ? 'Invalid Date' : dayFormat.format(date);",
+          "};",
           "const saleDateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'short', timeStyle: 'short' });",
           "const fmtDT = d => { const date = new Date(d); return Number.isNaN(date.getTime()) ? 'Invalid Date' : saleDateFormat.format(date); };"
         ]
@@ -168,28 +191,40 @@ const patches = {
         ]
       ],
       [
-        355,
-        4,
+        353,
+        7,
         [
-          "        // Fetch up to three pages concurrently, but merge in offset order.",
-          "        const count = Math.min(3, Math.max(1, Math.ceil((total - offset) / 100)));",
-          "        const pages = await Promise.all(Array.from({length: count}, (_, i) =>",
-          "          api('/api/products?limit=100&offset=' + (offset + 100 * i) + '&filter=all')));",
-          "        if (state !== session || offline) throw new Error('تغيّر الاتصال أثناء التحميل؛ أعد المحاولة');",
-          "        for (const response of pages) {",
-          "          const page = mergeProductPage(response, { safeOffset: offset, safeLimit: 100 });",
+          "      const session = state;",
+          "      // A bounded queue replaces fixed waves. Apply responses strictly in page order.",
+          "      let offset = 0, total = productTotal, next = 0;",
+          "      const pending = new Map();",
+          "      const controller = new AbortController();",
+          "      const queue = () => {",
+          "        while (pending.size < 5 && next < Math.max(total, 1)) {",
+          "          const start = next;",
+          "          next += 100;",
+          "          pending.set(start, api('/api/products?limit=100&offset=' + start + '&filter=all',",
+          "            { signal: controller.signal }).then(page => ({page}), error => ({error})));",
+          "        }",
+          "      };",
+          "      try {",
+          "        queue();",
+          "        do {",
+          "          const result = await pending.get(offset);",
+          "          if (state !== session || offline) throw new Error('تغيّر الاتصال أثناء التحميل؛ أعد المحاولة');",
+          "          if (result.error) throw result.error;",
+          "          pending.delete(offset);",
+          "          const page = mergeProductPage(result.page, { safeOffset: offset, safeLimit: 100 });",
           "          total = page.productTotal;",
           "          if (!page.products.length && offset < total) throw new Error('تعذر تحميل صفحات المنتجات كاملة؛ أعد المحاولة');",
           "          offset += page.products.length;",
-          "          if (offset >= total || page.products.length !== 100) break;",
-          "        }"
-        ]
-      ],
-      [
-        353,
-        0,
-        [
-          "      const session = state;"
+          "          if (offset < total && page.products.length !== 100) {",
+          "            pending.clear();",
+          "            next = offset;",
+          "          }",
+          "          queue();",
+          "        } while (offset < total);",
+          "      } finally { controller.abort(); }"
         ]
       ],
       [
