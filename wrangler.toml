@@ -1,0 +1,12 @@
+name = "ayar-login-fix"
+main = "worker.mjs"
+compatibility_date = "2026-09-01"
+workers_dev = false
+preview_urls = false
+routes = [
+  { pattern = "ayarpharmacy.online/js/app.js", zone_name = "ayarpharmacy.online" },
+  { pattern = "ayarpharmacy.online/js/db.js", zone_name = "ayarpharmacy.online" },
+  { pattern = "www.ayarpharmacy.online/js/app.js", zone_name = "ayarpharmacy.online" },
+  { pattern = "www.ayarpharmacy.online/js/db.js", zone_name = "ayarpharmacy.online" }
+]
+
