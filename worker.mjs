@@ -3,6 +3,105 @@ const patches = {
     "sha": "bfee5b6dbf5c449c29a58d2b8a04c3baf0e944f3ec7c27ab592147892b4c8b0b",
     "edits": [
       [
+        3431,
+        34,
+        [
+          "  const tbody = v.querySelector('.table-wrap table tbody');",
+          "  if (!tbody) return;",
+          "  const saleHeads = Array.from(tbody.closest('table').querySelectorAll('thead th'), th => th.textContent.trim());",
+          "  const bindSales = root => {",
+          "    $$('[data-print]', root).forEach(b => b.onclick = () => printReceipt(S().sales.find(x => x.id === b.dataset.print)));",
+          "    $$('[data-ret-items-toggle]', root).forEach(b => b.onclick = () => {",
+          "      const panel = b.closest('tr')?.nextElementSibling;",
+          "      if (!panel?.matches('[data-ret-items-panel]')) return;",
+          "      if (!panel.querySelector('[data-return-sale-item]')) {",
+          "        const x = list.find(item => String(item.id) === panel.dataset.retItemsPanel);",
+          "        if (!x) return;",
+          "        const canReturnInvoice = canManage() && !x.pending && DB.online && !DB.isOffline;",
+          "        const options = panel.querySelector('.sale-return-panel');",
+          "        options.innerHTML = `        <p class=\"small muted\">اختار الصنف الذي تريد إرجاعه؛ تبقى بقية الأصناف في الفاتورة.</p>",
+          "        <div class=\"sale-return-options\">${x.items.map((item, index) => `<div class=\"sale-return-option\"><div class=\"sale-return-copy\"><b>${esc(item.name)}</b><small>${esc(item.qty)} ${esc(item.unitLabel || 'وحدة')} • ${money((Number(item.qty) || 0) * (Number(item.price) || 0))}</small></div>",
+          "          <button class=\"btn sm danger\" type=\"button\" data-return-sale-item=\"${esc(x.id)}\" data-return-item-index=\"${index}\" ${canReturnInvoice ? '' : 'disabled'}>${I.undo} إرجاع الصنف</button></div>`).join('')}</div>",
+          "`;",
+          "        bindSales(options);",
+          "      }",
+          "      panel.hidden = !panel.hidden;",
+          "      b.setAttribute('aria-expanded', String(!panel.hidden));",
+          "    });",
+          "    $$('[data-return-sale-item]', root).forEach(b => b.onclick = () => {",
+          "      const sale = S().sales.find(x => x.id === b.dataset.returnSaleItem);",
+          "      const itemIndex = Number(b.dataset.returnItemIndex), item = sale?.items?.[itemIndex];",
+          "      if (!sale || !item) return toast('تغيرت بيانات الفاتورة؛ حدّث المبيعات واختر الصنف من جديد', true);",
+          "      if (sale.pending) return toast('هذه الفاتورة لم تُرفع بعد — انتظر عودة الاتصال ثم أرجع الصنف', true);",
+          "      if (!DB.online || DB.isOffline) return toast('إرجاع الصنف يحتاج اتصالاً بالخادم', true);",
+          "      const quantity = `${item.qty} ${item.unitLabel || 'وحدة'}`;",
+          "      confirmBox(`إرجاع ${esc(item.name)} (${esc(quantity)}) من الفاتورة #${esc(sale.no)} إلى المخزون؟ سيتم تعديل إجمالي الفاتورة وتبقى بقية الأصناف.`, async () => {",
+          "        b.disabled = true;",
+          "        try {",
+          "          const result = await DB.returnSale(sale.id, { itemIndex, item });",
+          "          renderSales(v);",
+          "          toast(result.invoiceReturned ? 'تم إرجاع الصنف؛ لم يبقَ أصناف في الفاتورة' : 'تم إرجاع الصنف وحده وبقيت بقية الفاتورة');",
+          "        } catch (error) { b.disabled = false; toast(error.message, true); }",
+          "      }, 'إرجاع الصنف');",
+          "    });",
+          "    $$('[data-ret]', root).forEach(b => b.onclick = () => {",
+          "      const sale = S().sales.find(x => x.id === b.dataset.ret);",
+          "      if (!sale) return;",
+          "      if (sale.pending) return toast('هذه الفاتورة تمت بدون إنترنت ولم تُرفع بعد — انتظر عودة الاتصال ثم أرجعها', true);",
+          "      if (!DB.online || DB.isOffline) return toast('إرجاع الفاتورة يحتاج اتصالاً بالخادم', true);",
+          "      confirmBox(`إرجاع الفاتورة #${sale.no} وإعادة الكميات إلى المخزون؟`, async () => {",
+          "        b.disabled = true;",
+          "        try { await DB.returnSale(sale.id); renderSales(v); toast('تم إرجاع الفاتورة وكل كمياتها للمخزون'); }",
+          "        catch (error) { b.disabled = false; toast(error.message, true); }",
+          "      }, 'إرجاع');",
+          "    });",
+          "  };",
+          "  const saleRow = x => {",
+          "      const canReturnInvoice = canManage() && !x.pending && DB.online && !DB.isOffline;",
+          "      const returnItemPanel = canManage() && x.items.length > 1 ? `<tr class=\"sale-return-panel-row\" data-ret-items-panel=\"${esc(x.id)}\" hidden><td colspan=\"9\" data-label=\"\"><div class=\"sale-return-panel\" id=\"sale-return-items-${esc(x.id)}\">",
+          "      </div></td></tr>` : '';",
+          "      return `<tr><td><b>${esc(x.no)}</b>${x.returns?.length ? ' <span class=\"badge warn\" title=\"تم إرجاع أصناف من الفاتورة\">مرتجع جزئياً</span>' : ''}${x.pending ? ' <span class=\"badge warn\" title=\"تمت بدون إنترنت — بانتظار الرفع\">⏳</span>' : x.offline ? ' <span class=\"badge\" title=\"بيعت أثناء انقطاع الإنترنت\">أوفلاين</span>' : ''}</td><td>${fmtDT(x.date)}</td><td class=\"small\">${x.items.map(i => `${esc(i.name)} ×${i.qty}${i.unitLabel ? ` ${esc(i.unitLabel)}` : ''}`).join('، ') || '—'}${x.returns?.flatMap(r => r.items || []).map(i => `<div class=\"text-danger small\">${I.undo} مسترجع: ${esc(i.name)} ×${esc(i.qty)} ${esc(i.unitLabel)}</div>`).join('') || ''}</td><td class=\"small\">${esc(x.customerName) || '—'}</td><td class=\"small\">${esc(x.userName) || '—'}</td><td><span class=\"badge ${x.method === 'آجل' ? 'danger' : ''}\">${esc(x.method)}</span>${x.due ? `<div class=\"small\" style=\"color:var(--danger)\">دين ${money(x.due)}</div>` : ''}</td><td>${saleExtraAmount(x) ? money(saleExtraAmount(x)) : '—'}</td><td><b>${money(x.total)}</b></td>",
+          "      <td><div class=\"row\" style=\"flex-wrap:nowrap\"><button class=\"btn sm icon\" data-print=\"${esc(x.id)}\">${I.print}</button>${canManage() ? `${x.items.length > 1 ? `<button class=\"btn sm ghost\" type=\"button\" data-ret-items-toggle aria-expanded=\"false\" aria-controls=\"sale-return-items-${esc(x.id)}\" ${canReturnInvoice ? '' : 'disabled'}>إرجاع صنف</button>` : ''}<button class=\"btn sm icon danger\" data-ret=\"${esc(x.id)}\" title=\"إرجاع الفاتورة كاملة للمخزون\" ${canReturnInvoice ? '' : 'disabled'}>${I.undo}</button>` : ''}</div></td></tr>${returnItemPanel}`;",
+          "",
+          "  };",
+          "  // Render the first screen immediately, then yield between batches. Keep all invoices for export.",
+          "  let cursor = 0;",
+          "  const appendSales = () => {",
+          "    if (!tbody.isConnected) return;",
+          "    const chunk = document.createElement('tbody');",
+          "    const end = Math.min(list.length, cursor + (cursor ? 200 : 40));",
+          "    chunk.innerHTML = list.slice(cursor, end).map(saleRow).join('');",
+          "    for (const td of chunk.querySelectorAll('td:not([data-label])')) td.setAttribute('data-label', saleHeads[td.cellIndex] || '');",
+          "    bindSales(chunk);",
+          "    tbody.append(...chunk.children);",
+          "    cursor = end;",
+          "    if (cursor < list.length) requestAnimationFrame(appendSales);",
+          "  };",
+          "  appendSales();"
+        ]
+      ],
+      [
+        3388,
+        10,
+        [
+          "</tbody></table>` : '<div class=\"empty\">لا توجد فواتير في هذه الفترة</div>'}</div>`;"
+        ]
+      ],
+      [
+        3239,
+        1,
+        [
+          "  $$('[data-count]').forEach(inp => { inp.oninput = () => { updDiff(inp); progress(); }; if (inp.value !== '') updDiff(inp); });"
+        ]
+      ],
+      [
+        3217,
+        1,
+        [
+          "    const cell = inp.closest('tr').querySelector('[data-diff]'), sys = +inp.dataset.sys;"
+        ]
+      ],
+      [
         759,
         0,
         [
@@ -16,12 +115,115 @@ const patches = {
           "      if (await startSession(user)) toast(`أهلاً ${me.name} 👋`);",
           "    } catch (err) { beep(false); toast(err.message, true); $('#l-pass')?.select(); }"
         ]
+      ],
+      [
+        623,
+        1,
+        [
+          "    for (const td of $$('tbody tr > td:not([data-label])', t)) td.setAttribute('data-label', heads[td.cellIndex] || '');"
+        ]
+      ],
+      [
+        112,
+        1,
+        [
+          "const saleDateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'short', timeStyle: 'short' });",
+          "const fmtDT = d => { const date = new Date(d); return Number.isNaN(date.getTime()) ? 'Invalid Date' : saleDateFormat.format(date); };"
+        ]
+      ],
+      [
+        106,
+        1,
+        [
+          "const amountFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });",
+          "const money = v => `${amountFormat.format(Number(v || 0))} ${esc(S()?.settings.currency || '')}`;"
+        ]
       ]
     ]
   },
   "/js/db.js": {
     "sha": "d54475fc0487d8b8f2ee8b11dfe9d31cfe17c63d443747e81b861bda3b6cff35",
     "edits": [
+      [
+        565,
+        1,
+        [
+          "          applyRecord(rec, !!fresh); changed = true;"
+        ]
+      ],
+      [
+        563,
+        1,
+        [
+          "          const fresh = rec.coll === 'sales' && !s && !rec.deleted && rec.data && String(rec.data.id) === rec.id && !saleIds.has(rec.id);",
+          "          if (fresh) saleIds.add(rec.id);",
+          "          const cur = s ? localJSON(rec.coll, rec.id) : null;"
+        ]
+      ],
+      [
+        560,
+        0,
+        [
+          "        const saleIds = new Set(state.sales.map(item => String(item.id)));"
+        ]
+      ],
+      [
+        355,
+        4,
+        [
+          "        // Fetch up to three pages concurrently, but merge in offset order.",
+          "        const count = Math.min(3, Math.max(1, Math.ceil((total - offset) / 100)));",
+          "        const pages = await Promise.all(Array.from({length: count}, (_, i) =>",
+          "          api('/api/products?limit=100&offset=' + (offset + 100 * i) + '&filter=all')));",
+          "        if (state !== session || offline) throw new Error('تغيّر الاتصال أثناء التحميل؛ أعد المحاولة');",
+          "        for (const response of pages) {",
+          "          const page = mergeProductPage(response, { safeOffset: offset, safeLimit: 100 });",
+          "          total = page.productTotal;",
+          "          if (!page.products.length && offset < total) throw new Error('تعذر تحميل صفحات المنتجات كاملة؛ أعد المحاولة');",
+          "          offset += page.products.length;",
+          "          if (offset >= total || page.products.length !== 100) break;",
+          "        }"
+        ]
+      ],
+      [
+        353,
+        0,
+        [
+          "      const session = state;"
+        ]
+      ],
+      [
+        329,
+        1,
+        [
+          "    return mergeProductPage(response, { q, barcode, category, filter, ids, quickSales, safeLimit, safeOffset });",
+          "  }",
+          "  function mergeProductPage(response, { q = '', barcode = '', category = '', filter = 'all', ids = [], quickSales = false, safeLimit, safeOffset }) {",
+          "    for (const record of response.records || []) if (!hasLocalProductChanges(record.id)",
+          "      && !(synced.get(key('products', record.id))?.v > record.v)) applyRecord(record);"
+        ]
+      ],
+      [
+        267,
+        1,
+        [
+          "    synced.set(key(coll, id), { v: rec.v, json: rec.deleted ? null : knownNew ? JSON.stringify(rec.data) : localJSON(coll, id), deleted: !!rec.deleted });"
+        ]
+      ],
+      [
+        259,
+        1,
+        [
+          "      const arr = state[coll], idx = knownNew ? -1 : arr.findIndex(x => String(x.id) === id);"
+        ]
+      ],
+      [
+        251,
+        1,
+        [
+          "  function applyRecord(rec, knownNew = false) {"
+        ]
+      ],
       [
         108,
         1,
