@@ -328,9 +328,8 @@ function showLogin() {
         if (!user || user.pass !== hashPass(un, pw)) throw new Error('اسم المستخدم أو كلمة المرور غير صحيحة');
         sessionStorage.setItem('ayar-user', user.id);
       }
-      await startSession(user);
-      toast(`أهلاً ${me.name} 👋`);
-    } catch (err) { beep(false); toast(err.message, true); $('#l-pass').select(); }
+      if (await startSession(user)) toast(`أهلاً ${me.name} 👋`);
+    } catch (err) { beep(false); toast(err.message, true); $('#l-pass')?.select(); }
     finally { btn.disabled = false; }
   };
 }
@@ -345,6 +344,7 @@ async function startSession(user) {
   $('#login')?.remove(); $('.app').classList.remove('hidden');
   go();
   if (me.mustChange && !DB.isOffline) setTimeout(() => changePassword(true), 300);
+  return true;
 }
 async function logout() {
   if (DB.outbox && DB.isOffline && !confirm(`توجد ${DB.outbox} فاتورة بيع بدون إنترنت لم تُرفع بعد. ستبقى محفوظة على هذا الجهاز وتُرفع عند أول دخول مع اتصال. تسجيل الخروج؟`)) return;
@@ -2034,6 +2034,13 @@ function hideSplash() {
   $('#scrim').onclick = () => { setNav(false); setCart(false); };
   window.addEventListener('hashchange', () => me && go());
   const ping = await DB.detect();
+  if (ping?.unavailable) {
+    document.body.insertAdjacentHTML('beforeend', `<div class="login-wrap"><div class="login-card glass">
+      <h2>تعذر الاتصال بالصيدلية</h2><p>تعذر فتح النسخة المحفوظة. تحقق من الاتصال وأعد المحاولة.</p>
+      <button class="btn primary" id="retry-start">إعادة المحاولة</button></div></div>`);
+    $('#retry-start').onclick = () => location.reload();
+    return hideSplash();
+  }
   const ss = $('#sync-status');
   ss.innerHTML = `<i class="dot"></i>${!DB.online ? 'وضع محلي (غير متصل)' : DB.isOffline ? 'بدون إنترنت — نسخة محفوظة' : 'متصل بالخادم'}`;
   ss.classList.toggle('offline', !DB.online || DB.isOffline);
