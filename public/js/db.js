@@ -63,7 +63,23 @@ const DB = (() => {
     await idb.set(SNAP_KEY, { state, synced: [...synced], lastPull, userId: currentUserId, savedAt: Date.now() });
   }
   const scheduleSnap = () => { clearTimeout(snapTimer); snapTimer = setTimeout(saveSnap, 800); };
-  async function readSnap() { if (snapCache === undefined) snapCache = await idb.get(SNAP_KEY); return snapCache; }
+  // لا نوقف الدخول إذا بقي فتح IndexedDB أو قراءة النسخة معلّقاً.
+  const SNAP_READ_MS = 4000;
+  async function readSnap() {
+    if (snapCache !== undefined) return snapCache;
+    let timer;
+    try {
+      const snapshot = await Promise.race([
+        idb.get(SNAP_KEY),
+        new Promise(resolve => { timer = setTimeout(() => resolve(undefined), SNAP_READ_MS); })
+      ]);
+      // لا نخزّن انتهاء المهلة حتى تتاح إعادة القراءة، ولا نعيد نسخة بعد الخروج.
+      if (snapCache === undefined && snapshot !== undefined) snapCache = snapshot;
+      return snapCache ?? null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   const key = (c, i) => c + '|' + i;
 
   function defaults() {
@@ -126,7 +142,9 @@ const DB = (() => {
       // لا يوجد اتصال: إن كانت هناك نسخة محفوظة على الجهاز نفتح منها
       const snap = await readSnap();
       if (snap && snap.state && token()) { useServer = true; offline = true; return { name: snap.state.settings?.name, cached: true }; }
-      useServer = false; return null;
+      if (location.protocol === 'file:') { useServer = false; return null; }
+      useServer = true;
+      return { unavailable: true };
     }
   }
   async function login(username, password) {
