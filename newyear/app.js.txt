@@ -638,13 +638,188 @@ function seasonBanner() {
   const line = days > 2 ? `باقي ${days} أيام على رأس السنة 2027` : days === 2 ? 'باقي يومين على رأس السنة 2027' : days === 1 ? 'باچر رأس السنة 2027' : 'سنة 2027 سعيدة عليكم';
   return `<section class="season-banner" aria-label="تهنئة رأس السنة">${SEASON_ART}<div><b>كل عام وأنتم بخير</b><span>${line}</span></div></section>`;
 }
+// ---------- افتتاحية رأس السنة: كبنك الصيدلية ينرفع مرة وحدة بكل فتحة للبرنامج ----------
+const NY_MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+function seasonShutter() {
+  if (!Season.enabled() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  try { if (sessionStorage.getItem('ayar-shutter')) return; sessionStorage.setItem('ayar-shutter', '1'); } catch { /* التخزين محجوب */ }
+  const now = new Date(), days = Math.round((new Date(2027, 0, 1) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+  const left = days > 2 ? `باقي ${days} أيام` : days === 2 ? 'باقي يومين' : days === 1 ? 'باچر السنة' : 'سنة سعيدة';
+  const el = document.createElement('div');
+  el.id = 'ny-shutter';
+  el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = `<div class="ny-door">
+    <div class="ny-lights">${Array.from({ length: 9 }, (_, k) => `<i style="animation-delay:${k * 70}ms"></i>`).join('')}</div>
+    <div class="ny-sign"><b>${esc(S().settings.name || 'أيار')}</b><span>${now.getHours() < 12 ? 'صباح الخير' : 'مساء الخير'}${me ? `، ${esc(me.name)}` : ''}</span></div>
+    <div class="ny-leaf"><small>${NY_MONTHS[now.getMonth()]}</small><strong>${now.getDate()}</strong><em>${left}</em></div>
+    <div class="ny-rail"><i></i></div>
+  </div>`;
+  document.body.appendChild(el);
+  const done = () => el.remove();
+  el.addEventListener('click', done);
+  el.firstElementChild.addEventListener('animationend', e => e.target === e.currentTarget && done());
+  setTimeout(done, 3200);
+}
+
+// ---------- فعالية 7 أيام: «شريط السنة»، حبّة تنفتح كل يوم وبيها معلومة من سجل الصيدلية ----------
+const STRIP_DAYS = ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05'];
+const STRIP_KEY = 'ayar-strip-2027';
+const STRIP_TITLES = ['دوا السنة', 'فواتير 2026', 'أزحم ساعة', 'أزحم يوم', 'أكبر فاتورة', 'الثاني والثالث', 'تذكرة 2027'];
+const openedPills = () => { try { return JSON.parse(localStorage.getItem(STRIP_KEY)) || []; } catch { return []; } };
+function seasonStrip() {
+  const now = today();
+  if (!Season.enabled() || now < STRIP_DAYS[0] || now > STRIP_DAYS[6]) return '';
+  const opened = openedPills();
+  const pills = STRIP_DAYS.map((day, i) => {
+    const locked = day > now, done = opened.includes(i), label = `${+day.slice(8)}/${+day.slice(5, 7)}`;
+    return `<button type="button" class="ny-pill${done ? ' done' : ''}${day === now ? ' now' : ''}" data-pill="${i}" ${locked ? 'disabled' : ''} aria-label="حبّة ${label}${locked ? '، بعدها ما انفتحت' : done ? '، مفتوحة' : '، اضغط حتى تنفتح'}"><i></i><span>${label}</span></button>`;
+  }).join('');
+  return `<section class="ny-strip card glass" aria-labelledby="ny-strip-title"><h3 id="ny-strip-title">شريط السنة</h3><p class="small muted">حبّة كل يوم لمدة 7 أيام، اضغط حبّة اليوم</p><div class="ny-blister">${pills}</div><div class="ny-reveal" role="status" aria-live="polite"></div></section>`;
+}
+function stripFact(i) {
+  const sales = S().sales.filter(x => new Date(x.date).getFullYear() === 2026);
+  const empty = { big: '—', small: 'بعد ماكو مبيعات مسجّلة تكفي' };
+  if (i === 6) {
+    let n = 0;
+    for (const p of S().products) for (const b of p.batches || []) if (b.qty > 0 && b.expiry >= '2027-01-01' && b.expiry <= '2027-03-31') n++;
+    return { big: n, small: n ? 'دفعة تنتهي قبل نيسان 2027، راجعها من هسه' : 'ماكو دفعات تنتهي قبل نيسان 2027', link: n ? '#alerts' : '' };
+  }
+  if (!sales.length) return empty;
+  const top = () => topSold(sales);
+  const busiest = key => { const m = new Map(); for (const x of sales) { const k = key(new Date(x.date)); m.set(k, (m.get(k) || 0) + 1); } return [...m].sort((a, b) => b[1] - a[1])[0]; };
+  if (i === 0) { const t = top()[0]; return t ? { big: t[0], small: `أكثر شي انباع: ${t[1]}` } : empty; }
+  if (i === 1) return { big: sales.length.toLocaleString('en-US'), small: 'فاتورة طلعت من الكاشير بـ2026' };
+  if (i === 2) {
+    const [h, n] = busiest(d => d.getHours()), at = v => `${v % 12 || 12} ${v % 24 < 12 ? 'ص' : 'م'}`;
+    return { big: `${at(h)} – ${at(h + 1)}`, small: `${n} فاتورة انكتبت بهاي الساعة` };
+  }
+  if (i === 3) { const [d, n] = busiest(d => d.getDay()); return { big: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][d], small: `${n} فاتورة على مدار السنة` }; }
+  if (i === 4) {
+    const count = x => (x.items || []).reduce((t, it) => t + (+it.qty || 0), 0);
+    const x = sales.reduce((a, b) => count(b) > count(a) ? b : a);
+    return { big: `${count(x)} قطعة`, small: `بفاتورة وحدة، رقم #${x.no}` };
+  }
+  const rest = top().slice(1, 3);
+  return rest.length ? { big: rest.map(e => e[0]).join(' + '), small: 'بعد دوا السنة مباشرة' } : empty;
+}
+function bindSeasonStrip(root) {
+  const host = root.querySelector('.ny-strip');
+  if (!host) return;
+  const out = host.querySelector('.ny-reveal');
+  host.querySelectorAll('[data-pill]').forEach(button => button.onclick = async () => {
+    const i = +button.dataset.pill;
+    out.innerHTML = '<span class="muted small">دا نحسبها من السجل…</span>';
+    try { await (i === 6 ? DB.ensureProductsComplete() : DB.ensureSalesHistory()); }
+    catch { out.innerHTML = '<span class="small">ما گدرنا نجيب السجل، جرّب وإنت متصل بالإنترنت.</span>'; return; }
+    const fact = stripFact(i);
+    const opened = openedPills();
+    if (!opened.includes(i)) { try { localStorage.setItem(STRIP_KEY, JSON.stringify([...opened, i])); } catch { /* يبقى لهذه المرة */ } }
+    button.classList.add('done');
+    out.innerHTML = `<div class="ny-fact"><small>${STRIP_TITLES[i]}</small><b dir="auto">${esc(fact.big)}</b><span>${esc(fact.small)}</span>${fact.link && can('alerts') ? `<a class="btn sm" href="${fact.link}">افتح التنبيهات</a>` : ''}</div>`;
+    haptic('success');
+  });
+}
+
+// ---------- قطرميز اليوم: كل فاتورة اليوم كبسولة ----------
+function seasonJar(count) {
+  if (!Season.enabled()) return '';
+  const caps = Array.from({ length: Math.min(count, 48) }, (_, i) => `<i style="--r:${(i * 67) % 90 - 45}deg"></i>`).join('');
+  return `<div class="ny-jar-row card glass"><div class="ny-jar"><div class="ny-caps">${caps}</div></div><div><b>${count}</b><span>كبسولة بقطرميز اليوم، وكل فاتورة تزيده وحدة</span></div></div>`;
+}
+// ---------- شجرة الإكسباير: كل كرة وجبة قريبة تنتهي، وتنزل من الشجرة من تخلص كميتها ----------
+const TREE_ART = `<svg viewBox="0 0 300 340" aria-hidden="true">
+  <path fill="#1c6b50" d="M150 14 L175 57 L164 55 L197 103 L181 101 L219 156 L199 153 L243 213 L219 210 L271 275 L233 268 L206 281 L178 270 L150 283 L121 271 L93 282 L66 269 L30 277 L81 209 L58 214 L101 153 L82 158 L119 102 L104 105 L136 56 L123 59 Z"/>
+  <path fill="#14533e" d="M150 14 L175 57 L164 55 L197 103 L181 101 L219 156 L199 153 L243 213 L219 210 L271 275 L233 268 L206 281 L178 270 L150 283 Z"/>
+  <path fill="#7a4a2b" d="M141 279 h19 l1 18 h-21 z"/>
+  <path fill="#cdd3da" d="M113 297 C116 318 126 331 138 334 L163 333 C177 328 185 316 188 296 Z"/>
+  <rect x="108" y="292" width="85" height="9" rx="4" fill="#e7ebef"/>
+  <path stroke="#b9c0c9" stroke-width="9" stroke-linecap="round" d="M183 291 L214 263"/>
+</svg>`;
+function seasonTree() {
+  if (!Season.enabled()) return '';
+  return `<section class="ny-tree card glass" aria-labelledby="ny-tree-title"><h3 id="ny-tree-title">شجرة الإكسباير</h3><p class="small muted">كل كرة وجبة قريبة تنتهي. خلّصها حتى تنزل من الشجرة.</p><div id="ny-tree-body"><div class="small muted" role="status">دا تتحضر الشجرة…</div></div></section>`;
+}
+function bindSeasonTree(root) {
+  const body = root.querySelector('#ny-tree-body');
+  if (!body) return;
+  const draw = () => {
+    if (!body.isConnected) return;
+    const warn = Number(S().settings.expiryWarnDays || 90), rows = [];
+    for (const p of S().products) if (p.isService !== true) for (const b of p.batches || []) if (b.qty > 0 && b.expiry && daysTo(b.expiry) <= warn) rows.push({ p, b, d: daysTo(b.expiry) });
+    rows.sort((a, b) => a.d - b.d);
+    let i = 0;
+    const balls = [];
+    for (let r = 0; r < 6; r++) for (let k = 0; k <= r && i < rows.length; k++, i++) {
+      const { p, d } = rows[i];
+      const x = 150 + (k - r / 2) * 36 + ((i * 37) % 7 - 3), y = 50 + r * 40 + ((i * 53) % 7 - 3);
+      balls.push(`<button type="button" class="ny-ball ${d < 0 ? 'gone' : d <= 30 ? 'near' : 'later'}" data-ball="${i}" style="left:${(x / 3).toFixed(2)}%;top:${(y / 3.4).toFixed(2)}%" aria-label="${esc(p.name)}، ${d < 0 ? 'منتهي' : `باقي ${d} يوم`}">${d < 0 ? '!' : d}</button>`);
+    }
+    body.innerHTML = `<div class="ny-fir">${TREE_ART}${balls.join('')}</div>
+      ${rows.length ? `<p class="ny-tree-key small muted"><span class="gone">منتهي</span><span class="near">خلال 30 يوم</span><span class="later">بعدها</span>${rows.length > balls.length ? `<span>و${rows.length - balls.length} بعد ما وسعتهم الشجرة</span>` : ''}</p>` : '<p class="center small">الشجرة نظيفة، ماكو شي قريب ينتهي.</p>'}
+      <div class="ny-tree-pick" role="status"></div>`;
+    const pick = body.querySelector('.ny-tree-pick');
+    body.querySelectorAll('[data-ball]').forEach(button => button.onclick = () => {
+      const { p, b, d } = rows[+button.dataset.ball];
+      body.querySelectorAll('[data-ball]').forEach(x => x.classList.toggle('picked', x === button));
+      pick.innerHTML = `<b dir="auto">${esc(p.name)}</b><span>${esc(stockLabel(p, b.qty))} • تنتهي ${fmtDate(b.expiry)} • ${d < 0 ? `منتهية من ${-d} يوم` : `باقي ${d} يوم`}</span>${can('products') ? '<button type="button" class="btn sm primary" data-tree-open>افتح المنتج</button>' : ''}`;
+      pick.querySelector('[data-tree-open]')?.addEventListener('click', async () => {
+        await loadProductTools();
+        window.addEventListener('ayar-product-saved', draw, { once: true });
+        productForm(p);
+      });
+    });
+  };
+  if (DB.productsComplete) draw();
+  else DB.ensureProductsComplete().then(draw).catch(() => { if (body.isConnected) body.innerHTML = '<div class="small muted">ما گدرنا نحمّل المنتجات، جرّب وإنت متصل.</div>'; });
+}
+
+// ---------- تهنئة رأس السنة للمديونين: الرسالة تنفتح بالواتساب وإنت تدزها ----------
+const GREET_KEY = 'ayar-greeted-2027';
+const greetedIds = () => { try { return JSON.parse(localStorage.getItem(GREET_KEY)) || []; } catch { return []; } };
+const nyGreetText = (c, bal) => `السلام عليكم ${c.name} 🎄\nكل عام وأنتم بخير بمناسبة السنة الجديدة.\nوحتى نبدي السنة وحساباتنا صافية، الباقي بذمتكم عند ${S().settings.name} هو ${moneyT(bal)}.\nبالوقت اللي يناسبكم، وشكراً إلكم 🌷`;
+function markGreeted(id) {
+  const ids = greetedIds();
+  if (!ids.includes(id)) { try { localStorage.setItem(GREET_KEY, JSON.stringify([...ids, id])); } catch { /* يبقى لهذه المرة */ } }
+}
+
+// ---------- حصاد السنة ----------
+function seasonHarvest() {
+  if (!Season.enabled() || !isAdmin()) return '';
+  return `<section class="ny-harvest card glass"><div><h3>حصاد 2026</h3><p class="small muted">${today() >= '2026-12-31' ? 'سنة صيدليتك كلها بصفحة وحدة' : 'لحد اليوم، وتكتمل يوم 31'}</p></div><button type="button" class="btn primary" id="ny-harvest-open">افتح الحصاد</button></section>`;
+}
+function topSold(sales) {
+  const m = new Map();
+  for (const x of sales) for (const it of x.items || []) m.set(it.name, (m.get(it.name) || 0) + (+it.qty || 0));
+  return [...m].filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]);
+}
+async function openHarvest() {
+  try { await DB.ensureSalesHistory(); } catch { return toast('ما گدرنا نجيب السجل، جرّب وإنت متصل بالإنترنت.', true); }
+  const sales = S().sales.filter(x => new Date(x.date).getFullYear() === 2026);
+  if (!sales.length) return toast('بعد ماكو مبيعات 2026 مسجّلة', true);
+  const best = key => {
+    const m = new Map();
+    for (const x of sales) { const k = key(x); if (k !== undefined && k !== '') m.set(k, (m.get(k) || 0) + (+x.total || 0)); }
+    return [...m].sort((a, b) => b[1] - a[1])[0];
+  };
+  const total = sales.reduce((t, x) => t + (+x.total || 0), 0);
+  const month = best(x => new Date(x.date).getMonth()), day = best(x => localDay(x.date)), staff = best(x => x.userName || '');
+  const top = topSold(sales).slice(0, 3), max = top[0]?.[1] || 1;
+  modal(`${modalHead('حصاد 2026')}<div class="ny-poster">
+    <small>مبيعات السنة</small><strong>${moneyT(total)}</strong><span>${sales.length.toLocaleString('en-US')} فاتورة</span>
+    <h4>أكثر ثلاثة انباعوا</h4>
+    <ol>${top.map(([name, qty]) => `<li><bdi>${esc(name)}</bdi><em>${qty}</em><i style="width:${Math.max(12, Math.round(qty / max * 100))}%"></i></li>`).join('')}</ol>
+    <dl><div><dt>أحسن شهر</dt><dd>${NY_MONTHS[month[0]]}<small>${moneyT(month[1])}</small></dd></div>
+      <div><dt>أحسن يوم</dt><dd>${fmtDate(day[0])}<small>${moneyT(day[1])}</small></dd></div>
+      ${staff ? `<div><dt>أكثر واحد باع</dt><dd>${esc(staff[0])}<small>${moneyT(staff[1])}</small></dd></div>` : ''}</dl>
+  </div>`, { size: 'sm' });
+}
 applySeason();
 
 const PRODUCT_PAGE_SIZE = 24, POS_PAGE_SIZE = 24, ALERT_PAGE_SIZE = 40;
 let productsPage = 0, posPage = 0, alertPage = 0;
 let productPageRecords = [], productPageTotal = 0, productPageRequest = 0, productSearchTimer = null, productPageLoading = false, productPageError = '';
 let posPageRecords = [], posPageTotal = 0, posPageRequest = 0, posSearchTimer = null, posSearchPrompt = '', posProductsLoading = false, posProductsError = '', posQuickProductsPromise = null;
-let posQuickProducts = [], posQuickProductsLoading = false, posQuickProductsError = '', posQuickRequest = 0;
+let posQuickView = true, posQuickProducts = [], posQuickProductsLoading = false, posQuickProductsError = '', posQuickRequest = 0;
 
 function listPagerMarkup(kind, page, total, pageSize, label) {
   if (total <= pageSize) return '';
@@ -840,6 +1015,7 @@ async function startSession(user) {
   showSubscriptionWarning(subscriptionWarning);
   dashEmployeeCache.clear();
   go();
+  seasonShutter();
   preloadCatalog();
   return true;
 }
@@ -931,6 +1107,10 @@ function renderDashboard(v, remoteSummary = null, remoteFailed = false) {
     ${stat(I.clock, soonCount, 'دفعات قريبة الانتهاء')}
     ${stat(Season.enabled() ? SEASON_NAV.alerts : I.alert, issueCount, 'نواقص ومنتهية')}
   </div>
+  ${seasonStrip()}
+  ${historyReady ? seasonJar(todaySales.length) : ''}
+  ${seasonTree()}
+  ${seasonHarvest()}
   <div class="grid g2">
     <a href="#customers" style="text-decoration:none;color:inherit">${stat(I.wallet, historyReady ? money(s.customers.reduce((t, c) => t + Math.max(0, customerBalance(c.id)), 0)) : '…', historyReady ? 'ديون على الزبائن' : 'جاري مزامنة أرصدة الزبائن')}</a>
     <a href="#purchases" style="text-decoration:none;color:inherit">${stat(I.truck, money(s.suppliers.reduce((t, x) => t + Math.max(0, supplierBalance(x.id)), 0)), 'مستحقات للموردين')}</a>
@@ -957,6 +1137,9 @@ function renderDashboard(v, remoteSummary = null, remoteFailed = false) {
   const dc = $('#dash-chart');
   const drawDash = () => { if (dc.isConnected) dc.innerHTML = historyReady ? Charts.bars({ labels: days.map(d => new Date(d).toLocaleDateString('ar-IQ', { weekday: 'short' })), values: totals, width: Math.max(260, dc.clientWidth), height: 210, fmt: moneyT, emptyLabel: 'لا توجد مبيعات خلال هذا الأسبوع بعد' }) : '<div class="empty" role="status">جاري تحميل سجل المبيعات…</div>'; };
   drawDash();
+  bindSeasonStrip(v);
+  bindSeasonTree(v);
+  $('#ny-harvest-open', v)?.addEventListener('click', openHarvest);
   if (isAdmin()) {
     $('#dash-employees-report', v).onclick = openEmployeeReport;
     const host = $('#dash-employees-data', v);
@@ -1205,7 +1388,7 @@ function renderPOS(v) {
           <div class="input-icon grow scan-box">${I.barcode}<input id="scan" maxlength="100" placeholder="امسح الباركود أو اكتب اسم المنتج ثم اضغط إدخال" autocomplete="off"></div>
           <button class="btn lg" id="cam" type="button" aria-label="فتح كاميرا الباركود" title="فتح كاميرا الباركود">${I.camera}</button>
         </div>
-        <div class="row cat-row pos-categories" id="pos-categories">${cats.map(c => `<button class="btn sm ${c === posCat ? 'primary' : 'ghost'}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+        <div class="row cat-row pos-categories" id="pos-categories"><button type="button" class="btn sm ghost pos-quick-chip" data-quick>★ السريعة</button>${cats.map(c => `<button class="btn sm ${c === posCat ? 'primary' : 'ghost'}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
         <div class="pos-results-toolbar row between">
           <span class="small muted" id="pos-product-count" role="status" aria-live="polite"></span>
           <div class="seg pos-view-toggle" role="group" aria-label="طريقة عرض المنتجات">
@@ -1277,7 +1460,16 @@ function renderPOS(v) {
     }
     product ? chooseScannedSaleUnit(product) : toast(`الرمز ${code} غير مسجّل`, true);
   });
-  $$('[data-cat]', v).forEach(b => b.onclick = () => { posCat = b.dataset.cat; posPage = 0; posPageRecords = []; loadPOSProducts(); });
+  $$('[data-cat]', v).forEach(b => b.onclick = () => { posQuickView = false; posCat = b.dataset.cat; posPage = 0; posPageRecords = []; syncQuickView(); loadPOSProducts(); });
+  $('[data-quick]', v).onclick = () => {
+    posQuickView = true;
+    // البحث من تبويب السريعة يشمل كل الأصناف
+    const filteredByCat = posCat !== 'الكل';
+    posCat = 'الكل'; posPage = 0;
+    if (posQuery) { scan.value = ''; scan.oninput(); }
+    else if (filteredByCat) { posPageRecords = []; loadPOSProducts(); }
+    syncQuickView();
+  };
   $$('[data-pos-view]', v).forEach(button => button.onclick = () => {
     posViewMode = button.dataset.posView === 'grid' ? 'grid' : 'table';
     try { localStorage.setItem('ayar-pos-view', posViewMode); } catch {}
@@ -1355,7 +1547,7 @@ function saleUnitActions(product, available, { quick = false } = {}) {
   const canSell = !!sale && offlineUnitAllowed(product, sale.saleUnit);
   const status = !sale ? 'نفد المخزون' : canSell ? 'إضافة للسلة' : 'تحتاج مزامنة';
   return `<button type="button" class="btn primary pos-add-action ${quick ? 'pos-quick-add-action' : ''}" data-add-default data-sale-unit="${sale?.saleUnit || 'pack'}"
-    aria-label="${esc(`${product.name}: ${status}`)}" ${canSell ? '' : 'disabled'}>${esc(status)}${sale ? ` · ${money(sale.price)}` : ''}</button>`;
+    aria-label="${esc(`${product.name}: ${status}`)}" ${canSell ? '' : 'disabled'}><span class="pos-add-label">${esc(status)}${sale ? ' · ' : ''}</span>${sale ? `<span class="pos-add-price">${money(sale.price)}</span>` : ''}</button>`;
 }
 function chooseScannedSaleUnit(product) {
   if (!product) return;
@@ -1393,7 +1585,23 @@ function editInvoiceExtraAmount() {
     drawCart();
   };
 }
+// على التلفون السريعة تبويب أول بمكان القائمة؛ على الأعرض عمود ثابت على اليسار
+matchMedia('(max-width: 760px)').addEventListener('change', () => syncQuickView());
+function syncQuickView() {
+  const pos = $('.pos'); if (!pos) return;
+  const on = posQuickView && !posQuery.trim() && !pos.classList.contains('no-quick-sales');
+  pos.classList.toggle('view-quick', on);
+  const narrow = matchMedia('(max-width: 760px)').matches;
+  const chips = $$('#pos-categories .btn', pos);
+  chips.forEach(chip => {
+    const active = chip.dataset.quick !== undefined ? on && narrow : !(on && narrow) && chip.dataset.cat === posCat;
+    chip.classList.toggle('primary', active);
+    chip.classList.toggle('ghost', !active);
+    chip.setAttribute('aria-pressed', active);
+  });
+}
 function drawGrid() {
+  syncQuickView();
   if (DB.productsComplete && posProductsLoading && !posPageRecords.length) {
     const all = filtered();
     posPageRecords = all.slice(posPage * POS_PAGE_SIZE, (posPage + 1) * POS_PAGE_SIZE); posPageTotal = all.length;
@@ -1404,7 +1612,7 @@ function drawGrid() {
   grid.dataset.view = posViewMode;
   const count = $('#pos-product-count');
   if (count) count.textContent = waiting ? (posPageRecords.length ? 'آخر قائمة محفوظة — يجري تحديث المخزون والأسعار…' : 'جاري تحميل المنتجات…')
-    : posProductsError && posPageRecords.length ? 'تعذر تحديث القائمة؛ المعروض آخر بيانات محفوظة' : posSearchPrompt || `${posPageTotal.toLocaleString('ar-IQ')} منتج`;
+    : posProductsError && posPageRecords.length ? 'تعذر تحديث القائمة؛ المعروض آخر بيانات محفوظة' : posSearchPrompt || `${posPageTotal.toLocaleString('en-US')} منتج`;
   const pagination = $('#pos-pagination');
   if (pagination) {
     pagination.innerHTML = listPagerMarkup('pos', posPage, posPageTotal, POS_PAGE_SIZE, 'منتج');
@@ -1433,15 +1641,15 @@ function drawGrid() {
       const reserved = cart.filter(line => line.id === p.id).reduce((sum, line) => sum + line.qty, 0);
       const remaining = serviceIsUnlimited(p) ? Number.MAX_SAFE_INTEGER : Math.max(0, serviceQuantity(p) - reserved);
       const canSell = offlineUnitAllowed(p, 'pack') && remaining > 0;
-      const addButton = `<button type="button" class="btn sm primary" data-add-service ${canSell ? '' : 'disabled'}>إضافة · ${money(p.price)}</button>`;
+      const addButton = `<button type="button" class="btn sm primary pos-add-action" data-add-service aria-label="${esc(`${p.name}: إضافة`)}" ${canSell ? '' : 'disabled'}><span class="pos-add-label">إضافة · </span><span class="pos-add-price">${money(p.price)}</span></button>`;
       const availability = serviceIsUnlimited(p) ? (canSell ? 'بلا حدود' : 'تحتاج مزامنة قبل البيع دون إنترنت') : (remaining ? `متوفر ${remaining} خدمة` : 'نفدت الخدمة');
       if (posViewMode === 'table') return `<article class="pos-item pos-row glass service" data-id="${esc(p.id)}">
-        <div class="pos-row-product">${thumb(p)}<div class="pos-row-name"><b>${esc(p.name)}</b><span class="badge">خدمة • بلا مخزون</span></div></div>
+        <div class="pos-row-product">${Season.enabled() ? snowGlobe(p, 1, 'row') : thumb(p)}<div class="pos-row-name"><b>${esc(p.name)}</b><span class="badge">خدمة • بلا مخزون</span><span class="pos-row-mini">خدمة • ${availability}</span></div></div>
         <div class="pos-row-meta"><span>سعر الخدمة</span><b>${money(p.price)}</b></div>
         <div class="pos-row-meta"><span>المتوفر</span><b>${availability}</b></div>
         <div class="pos-row-actions">${addButton}</div>
       </article>`;
-      return `<article class="pos-item pos-card glass service" data-id="${esc(p.id)}">${thumb(p)}<b>${esc(p.name)}</b>
+      return `<article class="pos-item pos-card glass service" data-id="${esc(p.id)}">${Season.enabled() ? snowGlobe(p, 1, 'big') : thumb(p)}<b>${esc(p.name)}</b>
         <span class="badge">خدمة • بلا مخزون</span><div class="price">${money(p.price)}</div>${addButton}${availability}</article>`;
     }
     const reserved = cart.filter(line => line.id === p.id)
@@ -1454,13 +1662,15 @@ function drawGrid() {
     const expiryNote = expiryAdvice
       ? `<div class="pos-fefo" role="note">تنبيه: دفعة أقدم تنتهي ${fmtDate(expiryAdvice.expiry)} — بعها أولاً؛ سيُصرف الأقدم تلقائياً.</div>`
       : '';
+    const expirySoon = expiry && daysTo(expiry) <= Number(S().settings.expiryWarnDays || 90);
+    const mini = `${q ? `متوفر ${esc(stockLabel(p, q))}` : 'نفد'}${expirySoon ? ` • <em>ينتهي ${fmtDate(expiry)}</em>` : ''}${p.sci ? ` • <bdi>${esc(p.sci)}</bdi>` : ''}`;
     if (posViewMode === 'table') return `<article class="pos-item pos-row glass ${q ? '' : 'out'}" data-id="${esc(p.id)}">
-      <div class="pos-row-product">${thumb(p)}<div class="pos-row-name"><b>${esc(p.name)}</b>${cashierProductDetails(p) ? `<span class="small muted">${cashierProductDetails(p)}</span>` : ''}</div></div>
+      <div class="pos-row-product">${Season.enabled() ? snowGlobe(p, q, 'row') : thumb(p)}<div class="pos-row-name"><b>${esc(p.name)}</b>${cashierProductDetails(p) ? `<span class="small muted">${cashierProductDetails(p)}</span>` : ''}<span class="pos-row-mini">${mini}</span></div></div>
       <div class="pos-row-meta"><span>الصلاحية الأقرب</span><b>${expiryText}</b></div>
       <div class="pos-row-meta"><span>المتوفر</span><b>${q ? esc(stockLabel(p, q)) : 'نفد'}</b></div>
       <div class="pos-row-actions">${unitActions}</div>${expiryNote}
     </article>`;
-    return `<article class="pos-item pos-card glass ${q ? '' : 'out'}" data-id="${esc(p.id)}">${thumb(p)}<b>${esc(p.name)}</b>
+    return `<article class="pos-item pos-card glass ${q ? '' : 'out'}" data-id="${esc(p.id)}">${Season.enabled() ? snowGlobe(p, q, 'big') : thumb(p)}<b>${esc(p.name)}</b>
       ${cashierProductDetails(p) ? `<div class="small muted">${cashierProductDetails(p)}</div>` : ''}
       ${unitActions}<div class="small muted">${q ? `متوفر ${esc(stockLabel(p, q))}` : 'نفد'} • الصلاحية ${expiryText}</div>
       ${expiryNote}</article>`;
@@ -1485,12 +1695,14 @@ function drawQuickSales() {
   if (posQuickProductsLoading && !DB.productsComplete && !products.length) {
     host.innerHTML = '<div class="card glass small muted" role="status">جاري تحميل الاختصارات…</div>';
     host.closest('.pos')?.classList.remove('no-quick-sales');
+    syncQuickView();
     return;
   }
   if (posQuickProductsError && !products.length) {
     host.innerHTML = `<div class="card glass small" role="status"><span>${esc(posQuickProductsError)}</span> <button type="button" class="btn sm ghost" id="pos-quick-retry">إعادة المحاولة</button></div>`;
     $('#pos-quick-retry')?.addEventListener('click', () => { posQuickProductsPromise = null; loadPOSQuickSales(); }, { once: true });
     host.closest('.pos')?.classList.remove('no-quick-sales');
+    syncQuickView();
     return;
   }
   host.closest('.pos')?.classList.toggle('no-quick-sales', !products.length);
@@ -1500,23 +1712,30 @@ function drawQuickSales() {
       : `<small class="pos-quick-hint">${posQuickProductsLoading && !DB.productsComplete ? 'يجري تحديث القائمة…' : 'مرر للقائمة'}</small>`}<span class="badge">${products.length}</span></div></div>
     <div class="pos-quick-grid" role="region" aria-label="المنتجات السريعة، مرر عمودياً لعرض البقية" tabindex="0">${products.map(product => {
       const details = ProductTools?.getSaleDetails(product, 'pack');
+      const inCart = Season.enabled() ? cart.filter(line => line.id === product.id).reduce((sum, line) => sum + line.qty, 0) : 0;
+      const sticker = inCart ? `<em class="pos-quick-count" aria-label="بالسلة ${inCart}">${inCart}</em>` : '';
       if (product.isService === true) {
         const reserved = cart.filter(line => line.id === product.id).reduce((sum, line) => sum + line.qty, 0) + suspendedPosStock(product);
         const remaining = serviceIsUnlimited(product) ? Number.MAX_SAFE_INTEGER : Math.max(0, serviceQuantity(product) - reserved);
         const canSell = offlineUnitAllowed(product, 'pack') && remaining > 0;
-        return `<div class="pos-quick-entry" data-id="${esc(product.id)}"><button type="button" class="pos-quick-item service" data-add-service ${canSell ? '' : 'disabled'}>
+        return `<div class="pos-quick-entry" data-id="${esc(product.id)}">${Season.enabled() ? snowGlobe(product, 1, 'quick') : ''}${sticker}<button type="button" class="pos-quick-item service" data-add-service ${canSell ? '' : 'disabled'}>
           <b>${esc(product.name)}</b><span>${money(details?.price ?? product.price)}</span><small>${serviceIsUnlimited(product) ? (canSell ? 'خدمة • بلا حدود' : 'تحتاج مزامنة') : (remaining ? `متوفر ${remaining} خدمة` : 'نفدت الخدمة')}</small>
         </button></div>`;
       }
       const reserved = cart.filter(line => line.id === product.id)
         .reduce((sum, line) => sum + (saleStockQty(product, line.qty, line.saleUnit || 'pack') || 0), suspendedPosStock(product));
       const available = Math.max(0, sellableQty(product) - reserved);
-      return `<div class="pos-quick-entry pos-quick-product" data-id="${esc(product.id)}">
+      return `<div class="pos-quick-entry pos-quick-product" data-id="${esc(product.id)}">${Season.enabled() ? snowGlobe(product, available, 'quick') : ''}${sticker}
         <div class="pos-quick-name"><b>${esc(product.name)}</b><small>${available ? `المتوفر ${esc(stockLabel(product, available))}` : 'نفد المخزون'}</small></div>
         ${saleUnitActions(product, available, { quick: true })}
       </div>`;
     }).join('')}</div>
   </section></div>` : '';
+  syncQuickView();
+  // على شاشات اللمس (لحد 1100) البطاقة كلها تضيف، مو بس الزر
+  $$('.pos-quick-product', host).forEach(tile => tile.onclick = e => {
+    if (!e.target.closest('button') && matchMedia('(max-width: 1100px)').matches) tile.querySelector('button:not(:disabled)')?.click();
+  });
   $$('[data-add-default]', host).forEach(button => button.onclick = e => {
     e.stopPropagation();
     addToCart(findProduct(button.closest('[data-id]').dataset.id), 1, button.dataset.saleUnit || 'pack');
@@ -1526,6 +1745,107 @@ function drawQuickSales() {
     addToCart(findProduct(button.closest('[data-id]').dataset.id));
   });
   $('#pos-quick-retry')?.addEventListener('click', () => { posQuickProductsPromise = null; loadPOSQuickSales(); }, { once: true });
+}
+// ---------- كاشير العيد: كل دوا داخل كرة ثلج، وعمق الثلج هو المخزون ----------
+let posShaken = null, shakenTimer = null;
+const GLOBE_DEFS = `<svg id="nyg-defs" width="0" height="0" aria-hidden="true" style="position:absolute;overflow:hidden"><defs>
+  <clipPath id="nyg-clip"><circle cx="50" cy="48" r="44"/></clipPath><clipPath id="nyg-photo"><circle cx="50" cy="47" r="27"/></clipPath>
+  <radialGradient id="nyg-sky" cx=".34" cy=".26" r=".85"><stop offset="0" stop-color="#b8e0ff"/><stop offset=".5" stop-color="#4a82c4"/><stop offset="1" stop-color="#132c55"/></radialGradient>
+  <linearGradient id="nyg-snow" x1="0" y1="62" x2="0" y2="94" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#bcd8f4"/></linearGradient>
+  <radialGradient id="nyg-glass" cx=".5" cy=".5" r=".5"><stop offset=".72" stop-color="#fff" stop-opacity="0"/><stop offset=".92" stop-color="#bfe0ff" stop-opacity=".16"/><stop offset="1" stop-color="#eaf6ff" stop-opacity=".62"/></radialGradient>
+  <linearGradient id="nyg-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#8ebbe8" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient>
+  <linearGradient id="nyg-shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></linearGradient>
+  <linearGradient id="nyg-wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4c2a14"/><stop offset=".32" stop-color="#b0723f"/><stop offset=".62" stop-color="#85502c"/><stop offset="1" stop-color="#3f2210"/></linearGradient>
+  <linearGradient id="nyg-gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b07a16"/><stop offset=".28" stop-color="#ffe9a8"/><stop offset=".55" stop-color="#d29a2a"/><stop offset=".78" stop-color="#fff2bf"/><stop offset="1" stop-color="#9a680c"/></linearGradient>
+  <radialGradient id="nyg-warm" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd468" stop-opacity=".85"/><stop offset="1" stop-color="#ffd468" stop-opacity="0"/></radialGradient>
+  <g id="nyg-village">
+    <circle cx="70" cy="23" r="11" fill="url(#nyg-warm)" opacity=".45"/><circle cx="70" cy="23" r="5" fill="#fff5cd"/>
+    <path fill="#8fb6e2" d="M3 72C19 57 37 68 52 62S83 52 97 66V96H3Z"/>
+    <path fill="#22805c" d="M21 40l8 14-3.500-.800 7 12-4-.600 6 12.400H7.500L13 64.600l-4 .600 7-12-3.500.800Z"/><path fill="#14553d" d="M21 40l8 14-3.500-.800 7 12-4-.600 6 12.400H21Z"/>
+    <path fill="#fff" d="M21 40l4.600 8-3-1.200-2 2-2.400-1.800-2 .900ZM15 62l4 1.400 3-2 3 2.400 5-1 .9 1.700-6 1.600-4-1.600-6 .900Z"/>
+    <path fill="#22805c" d="M80 46l6.500 11-3-.600 6 10-3.500-.500 5 10.100H69l5-10.100-3.500.500 6-10-3 .6Z"/><path fill="#14553d" d="M80 46l6.500 11-3-.6 6 10-3.500-.5 5 10.100H80Z"/>
+    <path fill="#fff" d="M80 46l3.800 6.400-2.6-1-1.600 1.700-2-1.500-1.500.800Z"/>
+    <path fill="#7a4a2b" d="M58 38h6v13h-6z"/><path fill="#fff" d="M56.800 36.500q4-2.600 8.400 0v2.700h-8.4Z"/>
+    <path fill="#fff6e4" d="M35 52h29v30H35Z"/><path fill="#e6d5b4" d="M56 52h8v30h-8Z"/>
+    <path fill="#b8283b" d="M29.500 55L49.500 35.500 69.500 55l-2.4 2.200L49.5 40.500 31.9 57.200Z"/><path fill="#b8283b" d="M34 54L49.500 39 65 54Z"/>
+    <path fill="#fff" d="M29.800 54.600L49.5 35l19.700 19.600c-3 .8-4.200-2.500-7-1.700-2.3-4.700-6.3-4.3-8.200-7.9-2.600 1.300-4.500-2-6.700-.4-2.2 3.3-5.200 2.700-6.800 6.400-3.300-.3-4.300 3.9-10.7 3.600Z"/>
+    <circle cx="49.500" cy="52.500" r="5.600" fill="#fff" stroke="#c9d9ea" stroke-width=".7"/><path fill="#0f9364" d="M48 49h3v2h2v3h-2v2h-3v-2h-2v-3h2Z"/>
+    <ellipse cx="42" cy="65" rx="11" ry="10" fill="url(#nyg-warm)"/><path fill="#ffd25e" d="M38 60.500h8.500v9H38Z"/><path stroke="#a96d16" stroke-width=".9" d="M42.200 60.500v9M38 65h8.5"/>
+    <path fill="#0f6b4f" d="M51 82V67.500q4-4.500 8 0V82Z"/><circle cx="57" cy="74" r=".9" fill="#ffd25e"/>
+  </g>
+  <g id="nyg-tree">
+    <path fill="#8fb6e2" d="M3 70C22 60 34 76 52 68S84 56 97 70V96H3Z"/>
+    <path fill="#7a4a2b" d="M46 74h8v9h-8z"/>
+    <path fill="#23855f" d="M50 17l13 19-5-1 14 19-6-1 14 21q-15 4-30 3-15 1-30-3l14-21-6 1 14-19-5 1Z"/><path fill="#155b41" d="M50 17l13 19-5-1 14 19-6-1 14 21q-15 4-30 3Z"/>
+    <path fill="none" stroke="#f6d77a" stroke-width="1.500" d="M39 37q10 7 21 2M33 55q17 10 34 1M26 72q23 10 47 0"/>
+    <circle cx="44" cy="31" r="3" fill="#e0475b"/><circle cx="57" cy="47" r="3.300" fill="#ffd25e"/><circle cx="40" cy="51" r="2.800" fill="#6fc3ff"/><circle cx="62" cy="65" r="3.200" fill="#e0475b"/><circle cx="38" cy="68" r="3.200" fill="#ffd25e"/><circle cx="50" cy="60" r="2.600" fill="#fff"/>
+    <circle cx="50" cy="16" r="8" fill="url(#nyg-warm)"/><path fill="#ffe27a" d="M50 9.500l2 4.500 5 .5-3.700 3.300 1.100 4.900-4.400-2.600-4.400 2.600 1.100-4.900-3.700-3.300 5-.5Z"/>
+    <path fill="#d6283e" d="M19 72h13v11H19Z"/><path stroke="#ffe9a8" stroke-width="2.200" d="M25.500 72v11"/><path fill="#1c78b8" d="M69 74h11v9H69Z"/><path stroke="#fff" stroke-width="2" d="M74.500 74v9"/>
+  </g>
+  <g id="nyg-man">
+    <circle cx="28" cy="25" r="10" fill="url(#nyg-warm)" opacity=".4"/><path fill="#fff5cd" d="M31 18a8 8 0 1 0 3 13 7 7 0 0 1-3-13Z"/>
+    <path fill="#8fb6e2" d="M3 68C20 58 36 74 56 66S84 60 97 68V96H3Z"/>
+    <path fill="#22805c" d="M78 40l8 13-3.5-.7 7 12-4-.6 6 13H64.500l6-13-4 .6 7-12-3.500.7Z"/><path fill="#fff" d="M78 40l4.500 7.500-3-1.200-2 2-2.300-1.800-1.700.8Z"/>
+    <circle cx="47" cy="73" r="15" fill="#fff" stroke="#bcd3ea"/><circle cx="47" cy="52" r="11" fill="#fff" stroke="#bcd3ea"/>
+    <path fill="#c62839" d="M36 59q11 6 22 0l1 4.500q-12 6-24 0Z"/><path fill="#c62839" d="M54 63l5 13-5 1.500-3-13Z"/>
+    <path fill="#1d2b45" d="M38.500 43h17l-1-3h-2.800l-1-12h-9.4l-1 12h-2.800Z"/><path fill="#c62839" d="M41 36.500h12l.3 3.500H40.700Z"/>
+    <circle cx="43.500" cy="49.500" r="1.600" fill="#1d2b45"/><circle cx="51" cy="49.500" r="1.600" fill="#1d2b45"/><path fill="#f08a2c" d="M47 52.500l10 2.500-10 1.800Z"/>
+    <circle cx="47" cy="68" r="1.700" fill="#1d2b45"/><circle cx="47" cy="75" r="1.700" fill="#1d2b45"/><path stroke="#7a4a2b" stroke-width="2" stroke-linecap="round" d="M33 68L20 58m4 3l-5 1M61 68l12-8"/>
+  </g></defs></svg>`;
+function ensureGlobeDefs() { if (!$('#nyg-defs')) document.body.insertAdjacentHTML('beforeend', GLOBE_DEFS); }
+function snowGlobe(p, qty, size, plate) {
+  ensureGlobeDefs();
+  const service = p.isService === true;
+  const count = service ? null : qty > 0 ? Number(String(stockLabel(p, qty)).replace(/,/g, '').match(/\d+/)?.[0] ?? qty) : 0;
+  const level = service ? 3 : !count ? 0 : count <= 5 ? 1 : count <= 30 ? 2 : 3;
+  const snow = [90, 86, 76, 66][level];
+  const seed = [...String(p.id)].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 9973, 7);
+  const rnd = n => { const x = Math.sin(seed + n * 91.7) * 43758.5453; return x - Math.floor(x); };
+  let flakes = '';
+  for (let k = 0; k < [0, 7, 14, 24][level]; k++) flakes += `<circle cx="${(12 + rnd(k) * 76).toFixed(1)}" cy="${(10 + rnd(k + 50) * (snow - 18)).toFixed(1)}" r="${(.6 + rnd(k + 9) * 1.5).toFixed(1)}"/>`;
+  const image = safeImg(p.image);
+  const scene = image ? `<circle cx="50" cy="47" r="29" fill="#fff"/><image href="${image}" x="23" y="20" width="54" height="54" preserveAspectRatio="xMidYMid slice" clip-path="url(#nyg-photo)"/>` : `<use href="#nyg-${['village', 'tree', 'man'][seed % 3]}"/>`;
+  const label = plate ?? (service ? 'خدمة' : count ? `باقي ${count}` : 'نافد');
+  return `<svg class="nyg ${size}${level === 0 ? ' empty' : ''}${posShaken === p.id ? ' shake' : ''}" viewBox="0 0 100 120" aria-hidden="true">
+    <ellipse cx="50" cy="114" rx="39" ry="5" fill="#000" opacity=".26"/>
+    <g class="nyg-dome"><circle cx="50" cy="48" r="44" fill="url(#nyg-sky)"/>
+      <g clip-path="url(#nyg-clip)">${scene}<path fill="url(#nyg-snow)" d="M0 ${snow + 3}C14 ${snow - 5} 31 ${snow + 6} 48 ${snow}S80 ${snow - 6} 100 ${snow + 2}V100H0Z"/><g class="nyg-flakes" fill="#fff">${flakes}</g></g>
+      <circle cx="50" cy="48" r="44" fill="url(#nyg-glass)"/><circle cx="50" cy="48" r="43.600" fill="none" stroke="url(#nyg-rim)" stroke-width="1.500"/>
+      <path fill="url(#nyg-shine)" d="M12.500 45C12 26 26 10 46 8 33 14 22 26 19.500 44c-1 6-6.800 7-7 1Z"/><circle cx="21.500" cy="60" r="1.900" fill="#fff" opacity=".75"/>
+      <path d="M80 68C75 78 66 85 56 88" fill="none" stroke="#fff" stroke-width="1.700" stroke-linecap="round" opacity=".5"/></g>
+    <path fill="url(#nyg-wood)" d="M23 85C34 93 66 93 77 85L85.500 110C72 119 28 119 14.500 110Z"/>
+    <path fill="none" stroke="url(#nyg-gold)" stroke-width="4.600" stroke-linecap="round" d="M23.500 85.800C34 93.600 66 93.600 76.500 85.800"/>
+    <path fill="none" stroke="url(#nyg-gold)" stroke-width="2.200" d="M15 109.600C28 117.600 72 117.600 85 109.600"/>
+    <g class="nyg-plate"><rect x="26" y="96.500" width="48" height="15.500" rx="3.500" fill="${level < 2 ? '#c62839' : 'url(#nyg-gold)'}"/><text x="50" y="108.200" font-size="11.500" font-weight="700" text-anchor="middle" fill="${level < 2 ? '#fff' : '#3d2500'}" direction="rtl">${label}</text></g>
+  </svg>`;
+}
+
+// كل إضافة: الكرة تنرج، وكرة صغيرة تطير للسلة
+let lastPress = null;
+document.addEventListener('pointerdown', e => { lastPress = { x: e.clientX, y: e.clientY, at: Date.now() }; }, true);
+function seasonFly() {
+  if (!Season.enabled() || current !== 'pos' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const fab = $('#cart-fab');
+  const target = fab && getComputedStyle(fab).display !== 'none' ? fab : $('#cart');
+  if (!target) return;
+  const centre = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + Math.min(32, r.height / 2) }; };
+  const from = lastPress && Date.now() - lastPress.at < 1500 ? lastPress : centre($('#scan') || target);
+  const to = centre(target);
+  const gift = document.createElement('i');
+  gift.className = 'ny-fly'; gift.setAttribute('aria-hidden', 'true');
+  // الكرة اللي انضغطت تنرج من تنرسم من جديد
+  document.body.append(gift);
+  const at = (x, y, scale, turn) => ({ transform: `translate(${x}px, ${y}px) scale(${scale}) rotate(${turn}deg)` });
+  gift.animate([at(from.x, from.y, 1.1, 0), at((from.x + to.x) / 2, Math.max(20, Math.min(from.y, to.y) - 80), 1.3, -20), at(to.x, to.y, .55, 25)],
+    { duration: 560, easing: 'cubic-bezier(.45,.05,.55,.95)' }).onfinish = () => {
+    gift.remove();
+    target.classList.add('ny-bump');
+    setTimeout(() => target.classList.remove('ny-bump'), 450);
+  };
+}
+function shakeGlobe(id) {
+  posShaken = id; clearTimeout(shakenTimer);
+  shakenTimer = setTimeout(() => { posShaken = null; }, 900);
 }
 function addToCart(p, n = 1, saleUnit = 'pack') {
   if (!p) return;
@@ -1540,7 +1860,7 @@ function addToCart(p, n = 1, saleUnit = 'pack') {
     if (!Number.isSafeInteger(quantity) || quantity <= 0) return toast('عدد الخدمة غير صالح', true);
     if (!serviceIsUnlimited(p) && quantity > serviceQuantity(p)) return toast(`المتوفر ${serviceQuantity(p)} خدمة فقط`, true);
     line ? line.qty += n : cart.push({ id: p.id, qty: n, saleUnit: 'pack', basePrice, price });
-    beep(); drawCart(); return;
+    shakeGlobe(p.id); beep(); drawCart(); seasonFly(); return;
   }
   const avail = sellableQty(p);
   const line = cart.find(l => l.id === p.id && (l.saleUnit || 'pack') === saleUnit);
@@ -1556,12 +1876,15 @@ function addToCart(p, n = 1, saleUnit = 'pack') {
   const needsExpiryAdvice = !cart.some(item => item.id === p.id)
     ? ProductTools?.getExpiryAdvice(p.batches, today()) : null;
   line ? line.qty = want : cart.push({ id: p.id, qty: n, saleUnit, basePrice, price });
-  beep(); drawCart();
+  shakeGlobe(p.id); beep(); drawCart(); seasonFly();
   if (needsExpiryAdvice) toast(`${p.name}: تنتهي دفعة بتاريخ ${fmtDate(needsExpiryAdvice.expiry)} قبل الباقي؛ سيُصرف الأقدم أولاً.`);
 }
+let posAdjustOpen = null, payExact = false;
+// أوراق الدينار القريبة من المطلوب: أول مضاعف أكبر من الإجمالي لكل فئة
+const cashSteps = total => [...new Set([5000, 10000, 25000, 50000, 100000].map(step => Math.ceil(total / step) * step).filter(v => v > total))].slice(0, 4);
 function drawCart() {
   const el = $('#cart'); if (!el) return;
-  if (!cart.length) invoiceExtraAmount = 0;
+  if (!cart.length) { invoiceExtraAmount = 0; payExact = false; posAdjustOpen = null; }
   const suspended = posDraftState?.suspended || [];
   const hasActiveSale = cart.length > 0;
   el.hidden = !hasActiveSale && !suspended.length;
@@ -1602,20 +1925,26 @@ function drawCart() {
     ${suspendedMarkup}
     ${cart.length ? `<div class="totals">
       <div><span class="muted">المجموع</span><b>${money(sub)}</b></div>
+      <details class="pos-adjust" ${(posAdjustOpen ?? matchMedia('(min-width: 761px)').matches) ? 'open' : ''}><summary><span class="muted">خصم أو زيادة</span><b>${[discount ? `خصم ${money(discount)}` : '', invoiceExtraAmount ? `زيادة ${money(invoiceExtraAmount)}` : ''].filter(Boolean).join(' • ')}</b></summary>
       <div class="row"><span class="muted grow">الخصم</span><input id="disc" style="width:120px" inputmode="decimal" value="${discount || ''}" placeholder="0"></div>
       <div class="pos-invoice-extra"><span class="muted">زيادة الفاتورة</span><div class="invoice-extra-controls" role="group" aria-label="إضافة زيادة على الفاتورة">
         ${[500, 1000, 2000].map(amount => `<button type="button" class="btn sm ghost ${invoiceExtraAmount === amount ? 'on' : ''}" data-extra="${amount}">+${amount.toLocaleString('en-US')}</button>`).join('')}
         <input id="invoice-extra-input" inputmode="decimal" value="${invoiceExtraAmount || ''}" placeholder="مبلغ آخر" aria-label="مبلغ زيادة آخر">
         ${invoiceExtraAmount ? `<button class="btn sm icon ghost" id="clear-invoice-extra" aria-label="مسح الزيادة">${I.x}</button>` : ''}
       </div></div>
+      </details>
       <div class="grand"><span>الإجمالي</span><span>${money(total)}</span></div>
     </div>
     <div id="cust-area">${posCustomer ? `<div class="cust-chip">${I.user}<div class="grow"><b>${esc(posCustomer.name)}</b><div class="small muted">الرصيد السابق: ${money(customerBalance(posCustomer.id))}</div></div><button class="btn sm icon ghost" id="cust-x">${I.x}</button></div>`
       : `<button class="btn ghost sm" id="cust-pick" style="width:100%">${I.user} ربط الفاتورة بزبون (اختياري)</button>`}</div>
     <div class="seg" id="method" style="width:100%">${['نقد', 'بطاقة', 'آجل'].map(m => `<button style="flex:1" data-m="${m}" class="${payMethod === m ? 'on' : ''}">${m === 'آجل' ? 'آجل (دين)' : m}</button>`).join('')}</div>
+    ${payMethod === 'نقد' && /د\.?\s?ع|IQD|دينار/i.test(S().settings.currency || '') ? `<div class="pay-notes" role="group" aria-label="المبلغ المستلم">
+      <button type="button" class="btn ghost" data-cash="exact">بالضبط</button>
+      ${cashSteps(total).map(v => `<button type="button" class="btn ghost" data-cash="${v}">${v.toLocaleString('en-US')}</button>`).join('')}
+      <button type="button" class="btn ghost" data-cash="other">غيره</button></div>` : ''}
     <input id="paid" inputmode="decimal" value="${esc(cart.length ? paidDraft : '')}" placeholder="${payMethod === 'آجل' ? 'دفعة مقدمة (اختياري)' : 'المبلغ المستلم'}">
-    <div class="small muted" id="change"></div>
-    <button class="btn primary lg" id="checkout">${I.check} إتمام البيع</button>` : ''}`;
+    <div class="pay-foot"><div class="small muted" id="change" role="status"></div>
+    <button class="btn primary lg" id="checkout">${I.check} إتمام البيع</button></div>` : ''}`;
   $$('[data-inc]', el).forEach(b => b.onclick = () => {
     const line = cart[b.dataset.inc];
     addToCart(findProduct(line.id), 1, line.saleUnit || 'pack');
@@ -1679,12 +2008,24 @@ function drawCart() {
     if (payMethod === 'آجل' && !posCustomer) return pickCustomer(c => { posCustomer = c; drawCart(); }, () => { payMethod = 'نقد'; drawCart(); });
     drawCart();
   });
-  $('#paid', el).oninput = e => {
-    paidDraft = e.target.value;
-    persistPosDraftState();
-    const v = num(e.target.value), c = v - total;
-    $('#change').textContent = !e.target.value ? '' : payMethod === 'آجل' ? `يُسجَّل ديناً: ${money(Math.max(0, total - v))}` : (c >= 0 ? `الباقي للزبون: ${money(c)}` : `ناقص: ${money(-c)} — اختر "آجل" لتسجيله ديناً`);
+  const paidInput = $('#paid', el), changeBox = $('#change', el);
+  const showChange = () => {
+    const raw = paidInput.value, v = num(raw), c = v - total;
+    $$('[data-cash]', el).forEach(b => b.classList.toggle('on', b.dataset.cash === 'exact' ? payExact && !raw : !!raw && num(b.dataset.cash) === v));
+    if (payMethod === 'آجل') { changeBox.className = 'small muted'; changeBox.textContent = raw ? `يُسجَّل ديناً: ${money(Math.max(0, total - v))}` : ''; return; }
+    if (!raw) { changeBox.className = 'small muted'; changeBox.textContent = payExact ? 'المبلغ بالضبط، ماكو باقي' : ''; return; }
+    changeBox.className = c >= 0 ? 'pay-change' : 'pay-change short';
+    changeBox.innerHTML = c >= 0 ? `<span>رجّع للزبون</span><b>${money(c)}</b>` : `<span>ناقص — اختر "آجل" لتسجيله ديناً</span><b>${money(-c)}</b>`;
   };
+  const setPaid = value => { paidDraft = paidInput.value = value; persistPosDraftState(); showChange(); };
+  paidInput.oninput = e => { payExact = false; setPaid(e.target.value); };
+  $$('[data-cash]', el).forEach(b => b.onclick = () => {
+    payExact = b.dataset.cash === 'exact';
+    setPaid(payExact || b.dataset.cash === 'other' ? '' : b.dataset.cash);
+    if (b.dataset.cash === 'other') paidInput.focus();
+  });
+  showChange();
+  const adjust = $('.pos-adjust', el); adjust && (adjust.ontoggle = () => { posAdjustOpen = adjust.open; });
   $('#checkout', el).onclick = () => checkout(payMethod, $('#paid', el).value);
   }
   persistPosDraftState();
@@ -1802,9 +2143,11 @@ async function checkout(method, paidRaw) {
   beep(true, 'success');
   const paid = sale.paid, due = sale.due;
   const m = modal(`${modalHead('تم البيع بنجاح ✅')}
+    ${Season.enabled() ? `<div class="center">${snowGlobe({ id: sale.id, isService: true }, 0, 'done shake', 'تم البيع')}</div>` : ''}
     <div class="center"><div class="muted">فاتورة رقم #${esc(sale.no)}${sale.customerName ? ` — ${esc(sale.customerName)}` : ''}</div>${sale.pending ? '<div class="badge warn" style="margin-top:6px">بدون إنترنت — رقم مؤقت، تُرفع تلقائياً عند عودة الاتصال</div>' : ''}<div style="font-size:34px;font-weight:800;color:var(--primary);margin:10px 0">${money(sale.total)}</div>
     ${paid > sale.total ? `<div>الباقي للزبون: <b>${money(paid - sale.total)}</b></div>` : ''}
     ${due ? `<div class="badge danger" style="font-size:14px">سُجّل ديناً: ${money(due)} — إجمالي ذمته ${money(customerBalance(sale.customerId))}</div>` : ''}</div>
+    ${Season.enabled() && DB.salesHistoryReady ? `<div class="center ny-drop"><i></i><span>كبسولة رقم ${s.sales.filter(x => localDay(x.date) === today()).length} بقطرميز اليوم</span></div>` : ''}
     <div class="row" style="justify-content:center;margin-top:18px"><button class="btn primary" id="pr">${I.print} طباعة الفاتورة</button><button class="btn ghost" data-close>فاتورة جديدة</button></div>`,
     { size: 'sm', onClose: () => current === 'pos' && renderPOS($('#view')) });
   $('#pr', m.el).onclick = () => printReceipt(sale);
@@ -1916,8 +2259,8 @@ function renderProducts(v) {
     const button = event.currentTarget;
     button.disabled = true; button.textContent = 'جاري تنزيل الكتالوج…';
     try {
-      const result = await DB.downloadOfflineCatalog(progress => { button.textContent = `جاري التنزيل ${progress.loaded.toLocaleString('ar-IQ')} / ${progress.total.toLocaleString('ar-IQ')}`; });
-      toast(`تم حفظ ${result.count.toLocaleString('ar-IQ')} منتج للعمل دون إنترنت`);
+      const result = await DB.downloadOfflineCatalog(progress => { button.textContent = `جاري التنزيل ${progress.loaded.toLocaleString('en-US')} / ${progress.total.toLocaleString('en-US')}`; });
+      toast(`تم حفظ ${result.count.toLocaleString('en-US')} منتج للعمل دون إنترنت`);
     } catch (error) { toast(error.message || 'تعذر تنزيل الكتالوج', true); }
     finally { if (button.isConnected) { button.disabled = false; button.innerHTML = `${I.download} تنزيل الكتالوج للأوفلاين`; } }
   };
@@ -1987,7 +2330,7 @@ function drawLastSaleProducts() {
     results.innerHTML = `<div class="last-sale-empty">${I.search}<b>ابدأ البحث باسم المنتج</b><span>اكتب أول حرفين حتى تظهر النتائج.</span></div>`;
     return;
   }
-  count.textContent = `${matches.length.toLocaleString('ar-IQ')} نتيجة`;
+  count.textContent = `${matches.length.toLocaleString('en-US')} نتيجة`;
   if (!matches.length) {
     results.innerHTML = `<div class="last-sale-empty">${I.box}<b>ما لقينا مبيعات مطابقة</b><span>تأكد من اسم المنتج؛ المنتجات غير المباعة ما تظهر هنا.</span></div>`;
     return;
@@ -2005,10 +2348,10 @@ function drawLastSaleProducts() {
   };
   results.innerHTML = matches.map(({ product, lastSale }) => {
     const pack = packSize(product), days = daysSince(lastSale.date);
-    const lastSaleText = days === null ? 'تاريخ البيع غير متاح' : days === 0 ? 'انبيع اليوم' : `منذ ${days === 1 ? 'يوم' : days === 2 ? 'يومين' : `${days.toLocaleString('ar-IQ')} يوم`}`;
+    const lastSaleText = days === null ? 'تاريخ البيع غير متاح' : days === 0 ? 'انبيع اليوم' : `منذ ${days === 1 ? 'يوم' : days === 2 ? 'يومين' : `${days.toLocaleString('en-US')} يوم`}`;
     const formAndIngredient = [product.form, product.sci].filter(Boolean).map(esc).join(' • ');
-    const packText = pack > 1 ? `${esc(product.unit || 'علبة')} • ${pack.toLocaleString('ar-IQ')} ${esc(product.subUnit || 'شريط')}` : esc(product.unit || (product.isService ? 'خدمة' : 'وحدة'));
-    const latestQty = lastSale.items.map(item => `${Number(item.qty).toLocaleString('ar-IQ')} ${esc(item.unitLabel || product.unit || 'وحدة')}`).join(' + ');
+    const packText = pack > 1 ? `${esc(product.unit || 'علبة')} • ${pack.toLocaleString('en-US')} ${esc(product.subUnit || 'شريط')}` : esc(product.unit || (product.isService ? 'خدمة' : 'وحدة'));
+    const latestQty = lastSale.items.map(item => `${Number(item.qty).toLocaleString('en-US')} ${esc(item.unitLabel || product.unit || 'وحدة')}`).join(' + ');
     const sale = S().sales.find(item => String(item.id) === String(lastSale.saleId));
     const canReturn = canManage() && sale && !sale.pending && DB.online && !DB.isOffline;
     return `<article class="last-sale-result">
@@ -2658,6 +3001,7 @@ function productForm(p = null, presetCode = '', preset = {}) {
       if (isNew) S().products.push(candidate);
       else Object.assign(findProduct(d.id), candidate);
       DB.save(); m.close(); toast(isNew ? 'تمت إضافة المنتج ✅' : 'تم حفظ التعديلات');
+      window.dispatchEvent(new Event('ayar-product-saved'));
       if (current === 'products') refreshProductListAfterChange();
       if (current === 'settings') renderSettings($('#view'));
       if (current === 'stock-overview') renderStockOverview($('#view'));
@@ -3488,6 +3832,7 @@ function renderSales(v) {
   <div class="grid g3">${stat(I.receipt, list.length, 'عدد الفواتير')}${stat(I.money, money(total), 'إجمالي المبيعات')}${canManage() ? stat(I.money, money(profit), 'الربح التقديري') : stat(I.wallet, money(list.reduce((t, x) => t + (x.due || 0), 0)), 'منها آجل')}</div>
   <div class="card glass table-wrap">${list.length ? `<table><thead><tr><th>#</th><th>التاريخ</th><th>الأصناف</th><th>الزبون</th><th>الكاشير</th><th>الدفع</th><th>الزيادة على المجموع</th><th>الإجمالي</th><th></th></tr></thead><tbody>
 </tbody></table>` : '<div class="empty">لا توجد فواتير في هذه الفترة</div>'}</div>`;
+  if (!can('dashboard')) { v.insertAdjacentHTML('afterbegin', seasonStrip()); bindSeasonStrip(v); }
   const lastSaleControl = $('#last-sale-control'), lastSaleButton = $('#last-sale-open'), lastSaleForm = $('#last-sale-search-form'), lastSalePanel = $('#last-sale-panel');
   const setLastSaleMode = open => {
     lastSaleSearchOpen = open;
@@ -3660,7 +4005,7 @@ function renderPurchases(v) {
   } else {
     body.innerHTML = S().suppliers.length ? `<table><thead><tr><th>المورد</th><th>الهاتف</th><th>عدد الفواتير</th><th>إجمالي المشتريات</th><th>الرصيد المستحق</th><th></th></tr></thead><tbody>
       ${S().suppliers.map(x => { const pu = S().purchases.filter(p => p.supplierId === x.id), bal = supplierBalance(x.id); return `<tr>
-        <td><b>${esc(x.name)}</b><div class="small muted">${esc(x.address)}</div></td><td style="direction:ltr;text-align:right">${esc(x.phone) || '—'}</td><td>${pu.length}</td><td>${money(pu.reduce((t, p) => t + p.total, 0))}</td>
+        <td><b>${esc(x.name)}</b><div class="small muted">${esc(x.address)}</div></td><td><span dir="ltr">${esc(x.phone) || '—'}</span></td><td>${pu.length}</td><td>${money(pu.reduce((t, p) => t + p.total, 0))}</td>
         <td><span class="badge ${bal > 0 ? 'danger' : 'ok'}">${bal > 0 ? money(bal) : 'لا يوجد'}</span></td>
         <td><div class="row" style="flex-wrap:nowrap"><button class="btn sm" data-stmt="${esc(x.id)}">${I.receipt} كشف حساب</button><button class="btn sm icon" data-eds="${esc(x.id)}">${I.edit}</button><button class="btn sm icon danger" data-dels="${esc(x.id)}">${I.trash}</button></div></td></tr>`; }).join('')}</tbody></table>`
       : `<div class="empty">${I.users}<div>لا يوجد موردين بعد</div></div>`;
@@ -3820,7 +4165,7 @@ function statementModal({ title, party, entries, balance, dueLabel, payLabel, on
     <div class="row between"><div><b style="font-size:18px">${esc(party.name)}</b><div class="small muted" style="direction:ltr;text-align:right">${esc(party.phone)}</div></div>
       <div style="text-align:left"><div class="small muted">${dueLabel}</div><div class="balance ${balance > 0 ? 'due' : 'clear'}">${money(balance)}</div></div></div>
     ${onPay ? `<div class="card" style="background:var(--primary-soft);border-radius:16px;margin:14px 0;padding:14px"><b>${payLabel}</b>
-      <div class="row" style="margin-top:8px;flex-wrap:nowrap"><input id="pay-amt" inputmode="decimal" placeholder="المبلغ" value="${balance > 0 ? balance : ''}"><input id="pay-note" placeholder="ملاحظة (اختياري)"><button class="btn primary" id="pay-go">${I.check} تسجيل</button></div></div>` : ''}
+      <div class="row pay-row"><input id="pay-amt" inputmode="decimal" placeholder="المبلغ" value="${balance > 0 ? balance : ''}"><input id="pay-note" placeholder="ملاحظة (اختياري)"><button class="btn primary" id="pay-go">${I.check} تسجيل</button></div></div>` : ''}
     ${note ? `<p class="small muted">${esc(note)}</p>` : ''}<div class="table-wrap" style="max-height:340px">${table}</div>
     <div class="row" style="justify-content:flex-end;margin-top:14px">${extra}${exportStatement ? `<button class="btn" id="st-export">${I.download} تصدير PDF / Excel</button>` : ''}<button class="btn" id="st-print">${I.print} طباعة الكشف</button></div>`);
   $('#st-print', m.el).onclick = () => printDoc(`${title} — ${esc(party.name)}`, `${note ? `<p>${esc(note)}</p>` : ''}${table}<h3>${dueLabel}: ${money(balance)}</h3>`);
@@ -3883,12 +4228,13 @@ function renderCustomers(v) {
     $('#cust-body').innerHTML = list.length ? `<table><thead><tr><th>الزبون</th><th>الهاتف</th><th>عدد الفواتير</th><th>آخر شراء</th><th>ديون الفواتير الحالية</th><th>التسديدات المسجلة</th><th>الرصيد (الدين)</th><th></th></tr></thead><tbody>
       ${list.map(({ c, bal, sales, payments, status }) => { const last = sales[sales.length - 1]; return `<tr class="${status === 'settled' ? 'customer-settled' : ''}">
         <td><div class="row" style="flex-wrap:nowrap"><div class="thumb">${esc(c.name[0])}</div><div><b class="customer-name">${esc(c.name)}</b><div class="small muted">${esc(c.note)}</div></div></div></td>
-        <td style="direction:ltr;text-align:right">${esc(c.phone) || '—'}</td><td>${sales.length}</td><td>${last ? fmtDate(last.date) : '—'}</td>
+        <td><span dir="ltr">${esc(c.phone) || '—'}</span></td><td>${sales.length}</td><td>${last ? fmtDate(last.date) : '—'}</td>
         <td>${money(sales.reduce((sum, sale) => sum + (Number(sale.due) || 0), 0))}</td><td>${money(payments.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0))}</td>
         <td><span class="badge ${bal > 0 ? 'danger' : 'ok'}">${status === 'settled' ? 'مسدّد' : status === 'partial' ? `تسديد جزئي — ${money(bal)}` : status === 'due' ? `عليه دين — ${money(bal)}` : status === 'credit' ? `رصيد للزبون — ${money(-bal)}` : 'لا يوجد دين'}</span></td>
-        <td><div class="row" style="flex-wrap:nowrap"><button class="btn sm ${bal > 0 ? 'primary' : ''}" data-cst="${esc(c.id)}">${I.wallet} ${bal > 0 ? 'تسديد / كشف' : 'كشف حساب'}</button>
+        <td><div class="row cust-actions">${Season.enabled() && bal > 0 && c.phone ? `<a class="btn sm ny-greet" data-greet="${esc(c.id)}" target="_blank" rel="noopener noreferrer" href="${waLink(c.phone, nyGreetText(c, bal))}">${SEASON_NAV.products} ${greetedIds().includes(c.id) ? 'فتحتها ✓' : 'تهنئة'}</a>` : ''}<button class="btn sm ${bal > 0 ? 'primary' : ''}" data-cst="${esc(c.id)}">${I.wallet} ${bal > 0 ? 'تسديد / كشف' : 'كشف حساب'}</button>
           <button class="btn sm icon" data-edc="${esc(c.id)}">${I.edit}</button>${canManage() ? `<button class="btn sm icon danger" data-delc="${esc(c.id)}">${I.trash}</button>` : ''}</div></td></tr>`; }).join('')}</tbody></table>`
       : `<div class="empty">${I.users}<div>لا يوجد زبائن مطابقون للبحث والفلتر.</div></div>`;
+    $$('[data-greet]').forEach(a => a.addEventListener('click', () => { markGreeted(a.dataset.greet); a.lastChild.textContent = ' فتحتها ✓'; }));
     $$('[data-cst]').forEach(b => b.onclick = () => customerStatement(S().customers.find(c => c.id === b.dataset.cst), () => renderCustomers(v)));
     $$('[data-edc]').forEach(b => b.onclick = () => customerForm(S().customers.find(c => c.id === b.dataset.edc), () => renderCustomers(v)));
     $$('[data-delc]').forEach(b => b.onclick = () => {
@@ -3940,10 +4286,10 @@ async function customerStatement(c, after) {
     }),
     ...S().customerPayments.filter(p => p.customerId === c.id).map(p => { const text = `تسديد${p.note ? ' — ' + p.note : ''}${p.userName ? ` (${p.userName})` : ''}`; return { date: p.date, text, desc: esc(text), debit: 0, credit: p.amount }; })
   ];
-  const wa = bal > 0 && c.phone ? waLink(c.phone, `مرحباً ${c.name}، نود تذكيركم بأن الرصيد المتبقي لدى ${S().settings.name} هو ${money(bal)}. شكراً لكم 💜`) : '';
+  const wa = bal > 0 && c.phone ? waLink(c.phone, Season.enabled() ? nyGreetText(c, bal) : `مرحباً ${c.name}، نود تذكيركم بأن الرصيد المتبقي لدى ${S().settings.name} هو ${money(bal)}. شكراً لكم 💜`) : '';
   statementModal({ title: 'كشف حساب زبون', party: c, entries, balance: bal, dueLabel: 'الدين المتبقي', payLabel: 'تسجيل تسديد من الزبون', exportStatement: true,
     note: historyComplete ? 'الرصيد مبني على حالة الفواتير الحالية. قد لا تظهر المرتجعات القديمة التي لم تُحفظ تفاصيلها.' : 'الرصيد مبني على الفواتير الحالية؛ تعذر تحميل سجل المرتجعات الكاملة وقد يكون الكشف ناقصاً.',
-    extra: wa ? `<a class="btn" target="_blank" href="${wa}">تذكير واتساب</a>` : '',
+    extra: wa ? `<a class="btn" target="_blank" rel="noopener noreferrer" href="${wa}">${Season.enabled() ? 'تهنئة وتذكير بالواتساب' : 'تذكير واتساب'}</a>` : '',
     onPay: (amount, note) => {
       const pay = { id: DB.uid(), customerId: c.id, date: new Date().toISOString(), amount, note, userName: me.name };
       S().customerPayments.push(pay); DB.save(); toast(`تم تسجيل تسديد ${money(amount)}`);

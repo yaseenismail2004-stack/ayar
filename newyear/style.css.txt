@@ -1272,7 +1272,7 @@ th { background: color-mix(in srgb, var(--primary-soft) 35%, transparent); }
   .cart { padding: 14px; }
 }
 @media (max-width: 380px) {
-  #pos-grid[data-view="grid"] { grid-template-columns: 1fr; }
+  #pos-grid[data-view="grid"] { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
 /* تحذير الاشتراك: مرئي لكنه لا يعطّل عمل الكاشير. */
@@ -1360,6 +1360,44 @@ th { background: color-mix(in srgb, var(--primary-soft) 35%, transparent); }
   .list-pagination-controls { justify-content: space-between; }
   .list-pagination .btn { min-height: 44px; }
 }
+
+/* ============ ضبط مقاسات الموبايل (29/12/2026) ============ */
+@media (max-width: 760px) {
+  /* الآيفون يكبّر الصفحة وحده إذا خط الخانة أصغر من 16 */
+  .scan-box input, #scan, #inv-scan, .invoice-extra-controls input { font-size: 16px; }
+  .invoice-extra-controls input { width: 80px; flex: 1 1 60px; }
+  /* بطاقتين بالصف بدل بطاقة طويلة لكل رقم */
+  .main .grid:has(> .stat), .main .grid:has(> a > .stat) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .main .grid:has(> .stat) > :last-child:nth-child(odd), .main .grid:has(> a > .stat) > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .main .grid > .stat, .main .grid > a > .stat { flex-direction: column; justify-content: center; text-align: center; gap: 8px; min-height: 104px; height: 100%; min-width: 0; }
+  .main .grid > .stat > *, .main .grid > a > .stat > * { max-width: 100%; }
+  /* أقسام الكاشير: سطر واحد يتحرك بالإصبع */
+  #pos-categories { flex-wrap: nowrap; max-height: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  #pos-categories > * { flex: 0 0 auto; }
+  /* زر إتمام البيع يبقى ظاهر مهما صغرت الشاشة */
+  :root .cart.glass #checkout { position: sticky; bottom: 0; z-index: 3; flex: 0 0 auto; }
+  /* أزرار الحفظ ثابتة أسفل النافذة */
+  .modal > .row:last-child:has(> #save) { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); z-index: 4; flex-wrap: nowrap; gap: 6px; margin: 10px -16px calc(-20px - env(safe-area-inset-bottom)); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--bg1); border-top: 1px solid var(--line); }
+  .modal > .row:last-child:has(> #save) .btn { flex: 1 1 auto; min-width: 0; padding-inline: 8px; font-size: 14px; }
+  /* كتابة كانت أصغر من أن تنقرا */
+  .products-table small { font-size: 11px; }
+  .pos-row-meta > span { font-size: 11px; }
+  .tabbar a, .tabbar button { font-size: 11px; }
+  /* علامة حذف الأشكال الدوائية: مساحة لمس أكبر */
+  #cats a[data-rmcat] { display: inline-block; padding: 8px 10px; margin: -8px -6px -8px 0; }
+}
+@media (max-width: 760px) and (max-height: 700px) {
+  .cart.glass { padding-top: 10px; gap: 6px; }
+  .cart h3 { margin-bottom: 0; }
+  .cart .totals { padding-block: 4px; }
+  .cart .totals .pos-invoice-extra { padding-block: 0; }
+  .cart .totals .pos-invoice-extra > .muted { display: none; }
+  .cart .totals .grand { padding-block: 2px; }
+  .cart-items { min-height: 150px; }
+}
+
+/* صفحة ملخص المخزون كانت تطلع برّا الشاشة على الآيباد والتلفون الضيق */
+#view > *, #view .grid > *, #view .ch-hbars, #view .hb, #view .hb-top, #view .hb-top > * { min-width: 0; }
 
 /* ============ ثيم رأس السنة المؤقت — كل ما تحت يتفعل بـ data-season فقط (js/app.js) ============ */
 :root[data-season] {
@@ -1450,3 +1488,260 @@ th { background: color-mix(in srgb, var(--primary-soft) 35%, transparent); }
 }
 @media print { #season-snow, .season-banner { display: none !important; } }
 @media (max-width: 560px) { .season-banner { gap: 10px; padding: 8px 12px; min-height: 104px; } .season-banner .season-art { width: 96px; height: 76px; } }
+
+/* ---- افتتاحية رأس السنة: كبنك الصيدلية ---- */
+#ny-shutter { position: fixed; inset: 0; z-index: 10000; overflow: hidden; cursor: pointer; }
+.ny-door { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; animation: ny-raise 2.5s cubic-bezier(.6, 0, .35, 1) forwards; box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+  background: radial-gradient(90% 40% at 72% 18%, rgba(255, 255, 255, .12), transparent 70%), radial-gradient(60% 30% at 18% 78%, rgba(0, 0, 0, .25), transparent 70%), repeating-linear-gradient(180deg, #2a9470 0 2px, #1a7457 2px 9px, #125c46 9px 27px, #0a3d2f 27px 31px, #051f18 31px 34px); }
+.ny-door::before, .ny-door::after { content: ""; position: absolute; top: 0; bottom: 0; width: 16px; background: radial-gradient(circle at 8px 17px, #cfd9d5 2.5px, #51635d 3.5px, transparent 4.5px) 0 0 / 16px 68px repeat-y, linear-gradient(90deg, #1c2c28, #43554f, #1c2c28); }
+.ny-door::before { left: 0; }
+.ny-door::after { right: 0; }
+.ny-lights { position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 16px; right: 16px; display: flex; justify-content: space-around; border-top: 2px solid #04160f; }
+.ny-lights i { width: 12px; height: 17px; margin-top: 3px; border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%; background: #ffd66b; box-shadow: 0 0 16px 4px rgba(255, 214, 107, .5); animation: ny-light .3s ease-out backwards; }
+.ny-lights i:nth-child(3n+2) { margin-top: 11px; background: #ff6b7d; box-shadow: 0 0 16px 4px rgba(255, 107, 125, .45); }
+.ny-lights i:nth-child(3n) { margin-top: 7px; background: #7fd0ff; box-shadow: 0 0 16px 4px rgba(127, 208, 255, .45); }
+.ny-sign { text-align: center; color: #fff8e8; padding: 0 30px; }
+.ny-sign b { display: block; font-size: clamp(36px, 11vw, 64px); line-height: 1.3; text-shadow: 3px 3px 0 #8f1f2e; }
+.ny-sign span { display: block; margin-top: 4px; font-size: 18px; color: #ffe8ad; }
+.ny-leaf { position: relative; width: 152px; padding-bottom: 10px; text-align: center; color: #14251f; background: #fffdf6; transform: rotate(-4deg); box-shadow: 0 16px 24px rgba(0, 0, 0, .4); }
+.ny-leaf::before { content: ""; position: absolute; top: -12px; left: 46px; width: 62px; height: 22px; transform: rotate(5deg); background: rgba(235, 224, 180, .75); }
+.ny-leaf small { display: block; padding: 8px 4px 6px; font-size: 15px; font-weight: 700; color: #fff; background: #c62839; }
+.ny-leaf strong { display: block; font-size: 66px; line-height: 1.2; }
+.ny-leaf em { font-style: normal; font-weight: 700; color: #c62839; }
+.ny-rail { position: absolute; left: 0; right: 0; bottom: 0; height: calc(48px + env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; padding-bottom: env(safe-area-inset-bottom); background: linear-gradient(180deg, #62746d, #2b3a36 55%, #17231f); }
+.ny-rail i { width: 78px; height: 18px; border-radius: 9px; border: 4px solid #cbd5d1; border-bottom-width: 6px; }
+@keyframes ny-raise { 0%, 66% { transform: translateY(0); } 74% { transform: translateY(12px); } 100% { transform: translateY(-103%); } }
+@keyframes ny-light { from { opacity: 0; transform: scale(.4); } }
+
+/* ---- شريط السنة (بلستر) ---- */
+.ny-strip h3 { margin-bottom: 2px; }
+.ny-strip > p { margin: 0 0 10px; }
+.ny-blister { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 14px 6px; padding: 16px 8px 10px; border-radius: 16px; border: 1px solid #a9b4bb; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .35) 0 2px, transparent 2px 6px), linear-gradient(135deg, #e9eef1 0%, #bcc7cd 34%, #f7f9fa 52%, #c3ccd2 100%); }
+.ny-pill { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 700; color: #25343c; cursor: pointer; }
+.ny-pill i { width: 28px; height: 50px; border-radius: 99px; background: linear-gradient(180deg, #e0475b 0 50%, #fff6e8 50%); box-shadow: inset -5px 0 8px rgba(0, 0, 0, .18), inset 4px 0 6px rgba(255, 255, 255, .55), 0 0 0 4px rgba(255, 255, 255, .7), 0 3px 6px 2px rgba(0, 0, 0, .18); }
+.ny-pill:nth-child(even) i { background: linear-gradient(180deg, #2f9e6e 0 50%, #fff6e8 50%); }
+.ny-pill.now:not(.done) i { box-shadow: inset -5px 0 8px rgba(0, 0, 0, .18), inset 4px 0 6px rgba(255, 255, 255, .55), 0 0 0 4px #ffcf45, 0 0 14px 6px rgba(244, 183, 64, .75); animation: ny-wiggle .9s ease-in-out 4; }
+.ny-pill:disabled { cursor: default; color: #66757d; }
+.ny-pill:disabled i { opacity: .5; filter: saturate(.3); }
+.ny-pill.done i { background: #77868d; clip-path: polygon(8% 18%, 42% 4%, 58% 20%, 92% 12%, 80% 44%, 100% 68%, 68% 80%, 54% 100%, 30% 82%, 4% 88%, 20% 56%, 0 36%); box-shadow: inset 0 0 12px rgba(0, 0, 0, .6); }
+.ny-fact { margin-top: 12px; display: grid; gap: 2px; justify-items: center; text-align: center; }
+.ny-fact small { color: var(--muted); font-weight: 700; }
+.ny-fact b { font-size: 22px; line-height: 1.5; overflow-wrap: anywhere; color: var(--primary); }
+@media (max-width: 560px) { .ny-blister { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@keyframes ny-wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-9deg); } 75% { transform: rotate(9deg); } }
+
+/* ---- قطرميز اليوم ---- */
+.ny-jar-row { display: flex; flex-direction: row; align-items: center; gap: 16px; }
+.ny-jar { position: relative; flex: none; width: 76px; height: 90px; margin-top: 10px; display: flex; align-items: flex-end; border: 3px solid rgba(90, 140, 125, .6); border-radius: 10px 10px 24px 24px; background: linear-gradient(100deg, rgba(255, 255, 255, .7), rgba(255, 255, 255, .15) 35%, rgba(255, 255, 255, .4)); }
+.ny-jar::before { content: ""; position: absolute; top: -13px; left: 9px; right: 9px; height: 10px; border-radius: 4px; background: #c62839; }
+.ny-caps { display: flex; flex-wrap: wrap-reverse; justify-content: center; gap: 1px 2px; width: 100%; max-height: 100%; overflow: hidden; padding: 4px; }
+.ny-caps i, .ny-drop i { display: inline-block; width: 14px; height: 7px; border-radius: 9px; background: linear-gradient(90deg, #e0475b 0 50%, #fff 50%); box-shadow: 0 0 0 1px rgba(0, 0, 0, .18); transform: rotate(var(--r, 0deg)); }
+.ny-caps i:nth-child(3n+2) { background: linear-gradient(90deg, #2f9e6e 0 50%, #fff 50%); }
+.ny-caps i:nth-child(3n) { background: linear-gradient(90deg, #f4b740 0 50%, #fff 50%); }
+.ny-jar-row b { display: block; font-size: 24px; }
+.ny-jar-row span { color: var(--muted); font-size: 13px; }
+.ny-drop { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 12px; font-weight: 700; color: var(--primary); }
+.ny-drop i { width: 28px; height: 14px; animation: ny-fall .9s cubic-bezier(.3, 1.5, .5, 1) both; }
+@keyframes ny-fall { from { opacity: 0; transform: translateY(-70px) rotate(-100deg); } }
+@media (prefers-reduced-motion: reduce) { .ny-pill.now i, .ny-drop i { animation: none; } }
+@media print { #ny-shutter, .ny-strip, .ny-jar-row { display: none !important; } }
+
+/* ============ إصلاح القص بالتقارير والمخزون والديون (30/12/2026) ============ */
+.pos-item { min-width: 0; }
+.table-wrap td .text-danger svg { width: 14px; height: 14px; vertical-align: -2px; }
+.stock-stale-item .grow b, .stock-stale-item .grow small { display: block; white-space: normal; overflow-wrap: anywhere; }
+.pay-row { margin-top: 8px; flex-wrap: nowrap; }
+@media (max-width: 760px) {
+  .rep-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rep-kpis .stat { min-width: 0; flex-direction: column; align-items: flex-start; gap: 8px; }
+  .rep-kpis .stat b { white-space: normal; font-size: clamp(14px, 4.2vw, 19px); }
+  .pay-row { flex-wrap: wrap; }
+  .pay-row > * { flex: 1 1 100%; justify-content: center; }
+}
+/* زينة الكرة لا تتمدد على عرض كارت المنتج بالكاشير */
+:root[data-season] .main .pos-card div.thumb { width: 64px; height: 64px; aspect-ratio: auto; margin: 5px auto 8px; }
+/* أسماء الأدوية الإنگليزية تنگص من آخرها لا من أولها */
+.hb-l, .ch-dlegend .t { unicode-bidi: plaintext; text-align: right; }
+.pos-card > b { unicode-bidi: plaintext; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+/* شاشة الدخول: لا نعرض الشريط السفلي وهو فارغ */
+#tabbar:empty { display: none; }
+
+/* ============ الكاشير: سطر لكل دوا، أوراق النقد، الباقي (30/12/2026) ============ */
+.pos-row-name > span.pos-row-mini { display: none; }
+.pos-adjust > summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 34px; cursor: pointer; font-size: 14px; list-style: none; }
+.pos-adjust > summary::-webkit-details-marker { display: none; }
+.pos-adjust > summary span::after { content: " ▾"; }
+.pos-adjust[open] > summary span::after { content: " ▴"; }
+.pos-adjust > summary b { font-size: 13px; }
+.pay-notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; flex: 0 0 auto; }
+.pay-notes .btn { min-height: 40px; justify-content: center; padding-inline: 4px; border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+@media (min-width: 761px) { .pay-notes .btn { min-height: 32px; } }
+.pay-notes .btn.on { border: 2px solid var(--primary); background: var(--primary-soft); font-weight: 800; }
+.pay-foot { position: sticky; bottom: 0; z-index: 3; display: grid; gap: 6px; flex: 0 0 auto; }
+.pay-foot > #change:empty { display: none; }
+.pay-foot > #change:not(:empty) { padding: 5px 12px; border-radius: 13px; background: linear-gradient(var(--glass-strong), var(--glass-strong)), var(--bg1); border: 1px solid var(--line); }
+:root .cart.glass .pay-foot > #checkout { position: relative; }
+.pay-change { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--primary); }
+.pay-change b { font-size: 28px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.pay-change.short { color: var(--danger); }
+.pay-change.short b { font-size: 22px; white-space: nowrap; }
+@media (max-width: 760px) {
+  :root #pos-grid[data-view="table"] { gap: 6px; }
+  :root #pos-grid[data-view="table"] .pos-item.pos-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 7px 10px; border-radius: 13px; }
+  :root #pos-grid[data-view="table"] .pos-row-product { flex: 1 1 0; min-width: 0; gap: 8px; }
+  :root #pos-grid[data-view="table"] .pos-row-product div.thumb, :root #pos-grid[data-view="table"] .pos-row-meta,
+  :root #pos-grid[data-view="table"] .pos-row-name > span:not(.pos-row-mini) { display: none; }
+  :root #pos-grid[data-view="table"] .pos-row-product img.thumb { width: 36px; height: 36px; flex: 0 0 36px; }
+  :root #pos-grid[data-view="table"] .pos-row-name { flex: 1; min-width: 0; }
+  :root #pos-grid[data-view="table"] .pos-row-name b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; unicode-bidi: plaintext; text-align: right; font-size: 13.5px; line-height: 1.35; }
+  .pos-row-name > span.pos-row-mini { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; color: var(--muted); }
+  .pos-row-mini em { font-style: normal; font-weight: 700; color: var(--danger); }
+  :root #pos-grid[data-view="table"] .pos-row-actions { flex: 0 0 auto; }
+  :root #pos-grid[data-view="table"] .pos-row-actions .pos-add-action { width: auto; min-width: 96px; min-height: 42px; margin: 0; padding: 4px 10px; gap: 6px; justify-content: space-between; font-size: 13px; }
+  :root #pos-grid[data-view="table"] .pos-add-action:not(:disabled) .pos-add-label { display: none; }
+  :root #pos-grid[data-view="table"] .pos-add-action:not(:disabled)::after { content: "+"; font-size: 21px; line-height: 1; }
+  :root #pos-grid[data-view="table"] .pos-add-action:disabled .pos-add-price { display: none; }
+  :root #pos-grid[data-view="table"] .pos-fefo { flex-basis: 100%; margin: 0; font-size: 11px; }
+}
+
+/* ============ شجرة الإكسباير وحصاد السنة ============ */
+.ny-fir { position: relative; width: 300px; max-width: 100%; margin: 6px auto 0; aspect-ratio: 300 / 340; }
+.ny-fir > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ny-ball { position: absolute; width: 11%; aspect-ratio: 1; transform: translate(-50%, -50%); border: 0; padding: 0; border-radius: 50%; cursor: pointer; font: 800 11px/1 inherit; color: #fff; background: #d23a4e; }
+.ny-ball::before { content: ""; position: absolute; top: -4px; left: calc(50% - 4px); width: 8px; height: 5px; border-radius: 2px; background: #d9a23a; }
+.ny-ball.gone { background: #3f1d26; box-shadow: 0 0 0 2px #ff9aa6; }
+.ny-ball.later { background: #d99a1c; }
+.ny-ball.picked { outline: 3px solid #fff; outline-offset: 2px; }
+.ny-tree-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin: 6px 0 0; }
+.ny-tree-key .gone::before, .ny-tree-key .near::before, .ny-tree-key .later::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-inline-end: 4px; border-radius: 50%; background: #3f1d26; }
+.ny-tree-key .near::before { background: #d23a4e; }
+.ny-tree-key .later::before { background: #d99a1c; }
+.ny-tree-pick { display: grid; justify-items: center; gap: 4px; margin-top: 8px; text-align: center; font-size: 13px; }
+.ny-tree-pick:empty { display: none; }
+.ny-harvest { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ny-harvest h3 { margin: 0; }
+.ny-harvest p { margin: 4px 0 0; }
+.ny-poster { display: grid; justify-items: center; gap: 4px; padding: 18px 14px; border-radius: 16px; color: #fdf6e3; background: #0f3d2f; }
+.ny-poster > strong { font-size: clamp(30px, 10vw, 42px); line-height: 1.25; color: #ffd66b; font-variant-numeric: tabular-nums; text-align: center; }
+.ny-poster h4 { margin: 14px 0 2px; }
+.ny-poster ol { width: 100%; margin: 0; padding: 0; list-style: none; display: grid; gap: 9px; }
+.ny-poster li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; }
+.ny-poster li bdi { overflow-wrap: anywhere; text-align: right; }
+.ny-poster li em { font-style: normal; font-weight: 800; color: #ffd66b; }
+.ny-poster li i { grid-column: 1 / -1; height: 10px; border-radius: 99px; background: linear-gradient(90deg, #e0475b 50%, #f4f1ea 50%); }
+.ny-poster dl { width: 100%; margin: 14px 0 0; display: grid; gap: 8px; }
+.ny-poster dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; border-top: 1px dashed rgba(253, 246, 227, .28); padding-top: 8px; }
+.ny-poster dt { opacity: .75; }
+.ny-poster dd { margin: 0; font-weight: 800; text-align: left; }
+.ny-poster dd small { display: block; font-weight: 400; opacity: .75; }
+.cust-actions { flex-wrap: nowrap; }
+.ny-greet svg { width: 18px; height: 18px; }
+@media (max-width: 760px) { .cust-actions { flex-wrap: wrap; justify-content: flex-end; } }
+
+/* ============ المنتجات السريعة: تبويب على التلفون، وعمود ثابت على اليسار بالأعرض ============ */
+.pos-quick-chip { display: none; }
+@media (max-width: 1100px) {
+  :root #pos-quick-sales .pos-quick-card { padding: 8px; }
+  :root #pos-quick-sales .badge, :root #pos-quick-sales .pos-quick-hint { display: none; }
+  :root #pos-quick-sales .pos-quick-grid { margin: 0; padding: 0; }
+  :root #pos-quick-sales .pos-quick-product { display: grid; grid-template-rows: 1fr auto; gap: 4px; padding: 7px; cursor: pointer; }
+  :root #pos-quick-sales .pos-quick-name small { display: none; }
+  :root #pos-quick-sales .pos-quick-name b, :root #pos-quick-sales .pos-quick-item b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; unicode-bidi: plaintext; text-align: right; font-size: 12.5px; line-height: 1.35; }
+  :root #pos-quick-sales .pos-quick-add-action { min-height: 38px; justify-content: space-between; gap: 4px; padding: 2px 10px; font-size: 13.5px; white-space: nowrap; }
+  :root #pos-quick-sales .pos-quick-add-action:not(:disabled) .pos-add-label { display: none; }
+  :root #pos-quick-sales .pos-quick-add-action:not(:disabled)::after { content: "+"; font-size: 21px; line-height: 1; }
+  :root #pos-quick-sales .pos-quick-add-action:disabled { justify-content: center; }
+  :root #pos-quick-sales .pos-quick-add-action:disabled .pos-add-price { display: none; }
+  :root #pos-quick-sales .pos-quick-item.service { display: grid; align-content: space-between; gap: 4px; min-height: 84px; padding: 7px 10px; }
+  :root #pos-quick-sales .pos-quick-item.service:not(:disabled) > small { display: none; }
+}
+@media (max-width: 760px) {
+  .pos:not(.no-quick-sales) .pos-quick-chip { display: inline-flex; }
+  :root .pos:not(.view-quick) #pos-quick-sales, :root .pos.view-quick .pos-results-area, :root .pos.view-quick .pos-results-toolbar { display: none; }
+  :root body #pos-quick-sales { max-height: none; height: auto; overflow: visible; }
+  :root #pos-quick-sales h3, :root #pos-quick-sales .pos-quick-box > .row:not(:has(button)) { display: none; }
+  :root #pos-quick-sales .pos-quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  :root .pos, :root .pos.cart-empty { grid-template-columns: minmax(180px, 210px) minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "quick search" "quick results"; align-items: start; direction: ltr; }
+  :root .pos.no-quick-sales, :root .pos.no-quick-sales.cart-empty { grid-template-columns: minmax(0, 1fr); grid-template-areas: "search" "results"; }
+  :root body #pos-quick-sales { grid-area: quick; grid-row: 1 / -1; position: sticky; top: 12px; align-self: start; height: auto; max-height: calc(100dvh - 24px); overflow-y: auto; }
+  :root #pos-quick-sales .pos-quick-grid { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+}
+/* تابلت ضيق: زر السلة العائم يغطي أسفل العمود، واسم الدوا ياخذ سطر كامل */
+@media (min-width: 761px) and (max-width: 960px) {
+  :root body #pos-quick-sales { max-height: calc(100dvh - 100px); }
+  :root #pos-grid[data-view="table"] .pos-item.pos-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root #pos-grid[data-view="table"] .pos-row-product { grid-column: 1 / -1; }
+}
+
+/* ============ كاشير العيد: كرة الثلج على الشاشة كلها (30/12/2026) ============ */
+.pos-quick-count, .ny-fly { display: none; }
+.nyg { display: block; flex: 0 0 auto; overflow: visible; }
+.nyg.row { width: 56px; height: 67px; }
+@media (min-width: 761px) { :root[data-season] body.cashier-screen #pos-grid[data-view="table"] .pos-item.pos-row { padding-block: 10px 8px; row-gap: 4px; } }
+.nyg.big { width: 108px; height: 130px; margin: 0 auto 4px; }
+.nyg.quick { width: 100%; }
+.nyg.done { width: 120px; height: 144px; margin: 0 auto 6px; }
+.nyg.empty .nyg-dome { filter: grayscale(1); opacity: .7; }
+.nyg.shake .nyg-dome { animation: nyg-shake .75s ease-in-out; transform-origin: 50px 88px; }
+.nyg.shake .nyg-flakes { animation: nyg-swirl .9s cubic-bezier(.2,.7,.3,1); transform-origin: 50px 46px; }
+@keyframes nyg-shake { 18% { transform: rotate(-11deg); } 38% { transform: rotate(9deg); } 58% { transform: rotate(-6deg); } 78% { transform: rotate(3deg); } }
+@keyframes nyg-swirl { 0% { transform: translateY(34px) rotate(-150deg) scale(.6); } 100% { transform: none; } }
+
+:root[data-season] body.cashier-screen { --ny-card: rgba(229, 240, 255, .97); --ny-edge: rgba(255, 255, 255, .95); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='200' viewBox='0 0 1200 200'%3E%3Cpath fill='%2333598c' d='M0 112C69 106 103 91 171 97C240 91 274 91 343 97C411 91 446 111 514 117C583 111 617 83 686 89C754 83 789 120 857 126C926 120 960 120 1029 126C1097 120 1131 106 1200 112V200H0Z'/%3E%3Cpath fill='%230c2140' d='M14 91l12 21-5-2 12 20-6-1 14 25H-14l14-25-6 1 12-20-5 2Z'/%3E%3Cpath fill='%230a1d38' d='M121 102l9 16-4-2 9 15-4-1 10 19H100l10-19-4 1 9-15-4 2Z'/%3E%3Cpath fill='%230c2140' d='M199 66l15 25-6-2 15 23-7-1 16 30H166l16-30-7 1 15-23-6 2Z'/%3E%3Cpath fill='%230c2140' d='M310 102l8 14-3-2 8 13-4-1 9 16H292l9-16-4 1 8-13-3 2Z'/%3E%3Cpath fill='%23102a4c' d='M363 93l12 20-5-2 12 19-5-1 13 24H336l13-24-5 1 12-19-5 2Z'/%3E%3Cpath fill='%230c2140' d='M435 74l13 23-5-2 13 21-6-1 15 27H405l15-27-6 1 13-21-5 2Z'/%3E%3Cpath fill='%230a1d38' d='M464 79l13 22-5-2 13 20-6-1 14 26H435l14-26-6 1 13-20-5 2Z'/%3E%3Cpath fill='%230a1d38' d='M505 118l7 12-3-2 7 11-3-1 8 14H490l8-14-3 1 7-11-3 2Z'/%3E%3Cpath fill='%230a1d38' d='M531 80l14 23-5-2 14 22-6-1 15 27H501l15-27-6 1 14-22-5 2Z'/%3E%3Cpath fill='%230a1d38' d='M628 94l10 17-4-2 10 16-5-1 11 21H605l11-21-5 1 10-16-4 2Z'/%3E%3Cpath fill='%230c2140' d='M708 73l15 25-6-2 15 23-7-1 16 30H675l16-30-7 1 15-23-6 2Z'/%3E%3Cpath fill='%230a1d38' d='M741 100l9 15-3-2 9 14-4-1 10 17H722l10-17-4 1 9-14-3 2Z'/%3E%3Cpath fill='%230a1d38' d='M816 79l14 23-5-2 14 22-6-1 15 27H786l15-27-6 1 14-22-5 2Z'/%3E%3Cpath fill='%230c2140' d='M861 99l8 13-3-2 8 12-3-1 8 15H844l8-15-3 1 8-12-3 2Z'/%3E%3Cpath fill='%230a1d38' d='M903 86l13 22-5-2 13 21-6-1 14 26H874l14-26-6 1 13-21-5 2Z'/%3E%3Cpath fill='%230c2140' d='M934 79l11 19-5-2 11 18-5-1 13 23H909l13-23-5 1 11-18-5 2Z'/%3E%3Cpath fill='%230a1d38' d='M1007 118l7 12-3-2 7 12-3-1 8 15H991l8-15-3 1 7-12-3 2Z'/%3E%3Cpath fill='%230c2140' d='M1074 81l11 19-5-2 11 18-5-1 13 23H1049l13-23-5 1 11-18-5 2Z'/%3E%3Cpath fill='%230c2140' d='M1153 81l13 23-5-2 13 21-6-1 15 27H1123l15-27-6 1 13-21-5 2Z'/%3E%3Cpath fill='%23a9c8ec' d='M0 146C60 140 90 144 150 150C210 144 240 147 300 153C360 147 390 151 450 157C510 151 540 144 600 150C660 144 690 135 750 141C810 135 840 149 900 155C960 149 990 147 1050 153C1110 147 1140 140 1200 146V200H0Z'/%3E%3Cpath fill='%23e8f3ff' d='M0 168C53 162 80 165 133 171C187 165 213 161 267 167C320 161 347 162 400 168C453 162 480 164 533 170C587 164 613 166 667 172C720 166 747 170 800 176C853 170 880 156 933 162C987 156 1013 153 1067 159C1120 153 1147 162 1200 168V200H0Z'/%3E%3C/svg%3E") left bottom / 1200px 200px repeat-x fixed, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Ccircle cx='247' cy='21' r='0.8' fill='%23fff' opacity='0.8'/%3E%3Ccircle cx='21' cy='13' r='1.6' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='153' cy='223' r='0.8' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='153' cy='90' r='0.6' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='315' cy='20' r='0.6' fill='%23fff' opacity='0.8'/%3E%3Ccircle cx='220' cy='283' r='0.6' fill='%23fff' opacity='0.55'/%3E%3Ccircle cx='255' cy='168' r='1.6' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='55' cy='60' r='0.8' fill='%23fff' opacity='0.55'/%3E%3Ccircle cx='125' cy='160' r='0.8' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='309' cy='260' r='1.6' fill='%23fff' opacity='0.55'/%3E%3Ccircle cx='165' cy='45' r='0.6' fill='%23fff' opacity='0.8'/%3E%3Ccircle cx='83' cy='26' r='0.6' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='207' cy='128' r='1' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='106' cy='147' r='1' fill='%23fff' opacity='0.55'/%3E%3Ccircle cx='244' cy='115' r='1.6' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='7' cy='272' r='0.6' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='15' cy='113' r='0.8' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='77' cy='288' r='0.8' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='281' cy='88' r='0.8' fill='%23fff' opacity='0.8'/%3E%3Ccircle cx='32' cy='31' r='1.6' fill='%23fff' opacity='0.55'/%3E%3Ccircle cx='278' cy='63' r='1.6' fill='%23fff' opacity='0.8'/%3E%3Ccircle cx='109' cy='179' r='0.8' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='34' cy='284' r='0.6' fill='%23fff' opacity='0.55'/%3E%3Ccircle cx='137' cy='217' r='0.8' fill='%23fff' opacity='0.8'/%3E%3Ccircle cx='272' cy='228' r='1.6' fill='%23fff' opacity='0.55'/%3E%3Ccircle cx='135' cy='144' r='1' fill='%23fff' opacity='0.8'/%3E%3Ccircle cx='246' cy='29' r='1' fill='%23fff' opacity='0.55'/%3E%3Ccircle cx='33' cy='31' r='1' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='310' cy='155' r='0.8' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='294' cy='132' r='1.6' fill='%23fff' opacity='0.8'/%3E%3Ccircle cx='314' cy='18' r='1' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='243' cy='155' r='0.6' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='267' cy='54' r='0.6' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='309' cy='303' r='0.6' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='198' cy='46' r='1' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='251' cy='206' r='1.6' fill='%23fff' opacity='0.8'/%3E%3Ccircle cx='101' cy='217' r='1' fill='%23fff' opacity='0.8'/%3E%3Ccircle cx='137' cy='55' r='1.6' fill='%23fff' opacity='0.8'/%3E%3Ccircle cx='39' cy='192' r='1.6' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='140' cy='76' r='0.6' fill='%23fff' opacity='0.55'/%3E%3Ccircle cx='286' cy='116' r='1' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='258' cy='28' r='1.6' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='232' cy='251' r='1' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='231' cy='230' r='1.6' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='87' cy='44' r='1' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='310' cy='123' r='0.8' fill='%23fff' opacity='0.35'/%3E%3C/svg%3E") left top / 320px 320px fixed, radial-gradient(130% 95% at 80% -10%, #4576b0 0%, #1b3b68 40%, #0a1a36 100%) fixed !important; }
+:root[data-season][data-theme="dark"] body.cashier-screen { --ny-card: rgba(17, 33, 60, .96); --ny-edge: rgba(190, 220, 255, .28); }
+:root[data-season] body.cashier-screen .app, :root[data-season] body.cashier-screen .main { background: transparent; }
+:root[data-season] body.cashier-screen .sidebar { background: linear-gradient(180deg, #102a50, #081630) !important; border-color: rgba(200, 225, 255, .25); }
+:root[data-season] body.cashier-screen .pos-search-card, :root[data-season] body.cashier-screen .pos-item.glass, :root[data-season] body.cashier-screen .cart.glass { background: var(--ny-card); border: 1px solid var(--ny-edge); box-shadow: 0 12px 26px rgba(2, 10, 30, .4); }
+:root[data-season] body.cashier-screen .pos-item.glass { position: relative; overflow: visible; }
+:root[data-season] body.cashier-screen .pos-item.glass::before, :root[data-season] body.cashier-screen #pos-quick-sales .pos-quick-card::before { content: ""; position: absolute; left: 10px; right: 10px; top: -6px; height: 22px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='22' viewBox='0 0 160 22'%3E%3Cpath transform='translate%280 1.8%29' fill='%236f9fd6' opacity='.45' d='M0 4C14 0 26 6 40 3S70 0 84 4 112 6 128 2 150 5 160 4L160 9C158.6 13 155.2 15 152.3 12C149.5 8 146.1 9 143 9C141.6 14 138.0 16 134.9 13C131.8 8 128.2 9 125 9C124.0 12 121.6 14 119.6 11C117.6 8 115.2 9 113 9C111.4 12 107.4 14 104.0 11C100.6 8 96.6 9 93 9C91.6 19 88.2 21 85.3 18C82.5 8 79.1 9 76 9C75.0 19 72.6 21 70.6 18C68.6 8 66.2 9 64 9C62.8 12 59.8 14 57.2 11C54.7 8 51.7 9 49 9C48.0 12 45.4 14 43.1 11C40.9 8 38.3 9 36 9C34.6 12 31.0 14 27.9 11C24.8 8 21.2 9 18 9C16.6 12 13.0 14 9.9 11C6.8 8 3.2 9 0 9Z'/%3E%3Cpath fill='%23fff' d='M0 4C14 0 26 6 40 3S70 0 84 4 112 6 128 2 150 5 160 4L160 9C158.6 13 155.2 15 152.3 12C149.5 8 146.1 9 143 9C141.6 14 138.0 16 134.9 13C131.8 8 128.2 9 125 9C124.0 12 121.6 14 119.6 11C117.6 8 115.2 9 113 9C111.4 12 107.4 14 104.0 11C100.6 8 96.6 9 93 9C91.6 19 88.2 21 85.3 18C82.5 8 79.1 9 76 9C75.0 19 72.6 21 70.6 18C68.6 8 66.2 9 64 9C62.8 12 59.8 14 57.2 11C54.7 8 51.7 9 49 9C48.0 12 45.4 14 43.1 11C40.9 8 38.3 9 36 9C34.6 12 31.0 14 27.9 11C24.8 8 21.2 9 18 9C16.6 12 13.0 14 9.9 11C6.8 8 3.2 9 0 9Z'/%3E%3C/svg%3E") left top / 160px 22px repeat-x; pointer-events: none; }
+:root[data-season] body.cashier-screen .pos-products { padding-top: 8px; }
+:root[data-season] body.cashier-screen #pos-grid { gap: 14px; }
+:root[data-season] body.cashier-screen .cart.glass { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='22' viewBox='0 0 160 22'%3E%3Cpath transform='translate%280 1.8%29' fill='%236f9fd6' opacity='.45' d='M0 4C14 0 26 6 40 3S70 0 84 4 112 6 128 2 150 5 160 4L160 9C158.6 13 155.2 15 152.3 12C149.5 8 146.1 9 143 9C141.6 14 138.0 16 134.9 13C131.8 8 128.2 9 125 9C124.0 12 121.6 14 119.6 11C117.6 8 115.2 9 113 9C111.4 12 107.4 14 104.0 11C100.6 8 96.6 9 93 9C91.6 19 88.2 21 85.3 18C82.5 8 79.1 9 76 9C75.0 19 72.6 21 70.6 18C68.6 8 66.2 9 64 9C62.8 12 59.8 14 57.2 11C54.7 8 51.7 9 49 9C48.0 12 45.4 14 43.1 11C40.9 8 38.3 9 36 9C34.6 12 31.0 14 27.9 11C24.8 8 21.2 9 18 9C16.6 12 13.0 14 9.9 11C6.8 8 3.2 9 0 9Z'/%3E%3Cpath fill='%23fff' d='M0 4C14 0 26 6 40 3S70 0 84 4 112 6 128 2 150 5 160 4L160 9C158.6 13 155.2 15 152.3 12C149.5 8 146.1 9 143 9C141.6 14 138.0 16 134.9 13C131.8 8 128.2 9 125 9C124.0 12 121.6 14 119.6 11C117.6 8 115.2 9 113 9C111.4 12 107.4 14 104.0 11C100.6 8 96.6 9 93 9C91.6 19 88.2 21 85.3 18C82.5 8 79.1 9 76 9C75.0 19 72.6 21 70.6 18C68.6 8 66.2 9 64 9C62.8 12 59.8 14 57.2 11C54.7 8 51.7 9 49 9C48.0 12 45.4 14 43.1 11C40.9 8 38.3 9 36 9C34.6 12 31.0 14 27.9 11C24.8 8 21.2 9 18 9C16.6 12 13.0 14 9.9 11C6.8 8 3.2 9 0 9Z'/%3E%3C/svg%3E") left top / 160px 22px repeat-x, var(--ny-card); padding-top: 16px; }
+:root[data-season] body.cashier-screen #pos-pagination:not(:empty) { padding: 4px 8px; border-radius: 14px; background: var(--ny-card); }
+:root[data-season] body.cashier-screen #pos-quick-sales .pos-quick-card::before { top: 0; border-radius: 14px 14px 0 0; }
+:root[data-season] body.cashier-screen #pos-quick-sales .pos-quick-card { padding-top: 24px; }
+:root[data-season] body.cashier-screen #pos-quick-sales .pos-quick-hint, :root[data-season] body.cashier-screen #pos-quick-sales .badge { display: none; }
+:root[data-season] body.cashier-screen .pos-products > :not(.pos-item) { color: #e6f1ff; }
+
+:root[data-season] body.cashier-screen #pos-quick-sales .pos-quick-card { position: relative; overflow: visible; padding: 14px 8px 8px; background: rgba(160, 200, 255, .13); border: 1px solid rgba(200, 228, 255, .38); box-shadow: 0 12px 26px rgba(2, 10, 30, .35); backdrop-filter: blur(3px); }
+:root[data-season] body.cashier-screen #pos-quick-sales h3, :root[data-season] body.cashier-screen #pos-quick-sales .pos-quick-hint { color: #f2f8ff; }
+:root[data-season] body.cashier-screen #pos-quick-sales .pos-quick-grid { gap: 9px 8px; }
+:root[data-season] body.cashier-screen #pos-quick-sales .pos-quick-entry { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 0 0 8px; background: transparent; border: 0; border-bottom: 6px solid #8a5532; border-radius: 3px; cursor: pointer; box-shadow: 0 3px 0 -1px #f2f8ff inset, 0 6px 10px -6px rgba(0, 0, 0, .7); }
+:root[data-season] body.cashier-screen #pos-quick-sales .pos-quick-name { min-width: 0; padding: 0; }
+:root[data-season] body.cashier-screen #pos-quick-sales .pos-quick-name b { color: #fff; text-align: center; text-shadow: 0 1px 2px rgba(0, 0, 0, .55); }
+:root[data-season] body.cashier-screen #pos-quick-sales .pos-quick-name small { display: none; }
+:root[data-season] body.cashier-screen #pos-quick-sales .pos-quick-add-action { background: linear-gradient(180deg, #fff, #dfeeff); color: #10294d; border: 0; box-shadow: 0 2px 0 #8fb4e0; }
+:root[data-season] body.cashier-screen #pos-quick-sales .pos-quick-item.service { background: var(--ny-card); border: 0; }
+:root[data-season] body.cashier-screen #pos-quick-sales .pos-quick-entry:has(button:disabled) { opacity: .7; }
+@media (min-width: 761px) {
+  :root[data-season] body.cashier-screen #pos-quick-sales .pos-quick-entry { grid-template-columns: 74px minmax(0, 1fr); grid-template-rows: 1fr auto; column-gap: 6px; align-items: center; }
+  :root[data-season] body.cashier-screen #pos-quick-sales .nyg.quick { grid-row: 1 / -1; height: 89px; }
+  :root[data-season] body.cashier-screen #pos-quick-sales .pos-quick-item.service { grid-row: 1 / -1; }
+  :root[data-season] body.cashier-screen #pos-quick-sales .pos-quick-add-action { padding-inline: 8px; font-size: 12.5px; white-space: nowrap; justify-content: space-between; }
+}
+@media (min-width: 761px) {
+  :root[data-season] body.cashier-screen #pos-quick-sales .pos-quick-add-action .pos-add-label { display: none; }
+  :root[data-season] body.cashier-screen #pos-quick-sales .pos-quick-add-action:not(:disabled)::after { content: "+"; font-size: 19px; line-height: 1; }
+}
+@media (max-width: 760px) {
+  .nyg.row { width: 48px; height: 58px; }
+  :root[data-season] body.cashier-screen .pos-item.pos-row.glass::before { top: -5px; height: 13px; background-size: 96px 13px; }
+  :root[data-season] body.cashier-screen #pos-grid[data-view="table"] .pos-item.pos-row .pos-row-product { padding-top: 4px; }
+  :root[data-season] body.cashier-screen #pos-grid[data-view="table"] .pos-row-name > span.pos-row-mini { white-space: normal; }
+  :root[data-season] body.cashier-screen #pos-quick-sales .pos-quick-card { padding-top: 30px; }
+  .nyg.row .nyg-plate { display: none; }
+  :root[data-season] body.cashier-screen #pos-quick-sales .pos-quick-entry { grid-template-rows: auto 1fr auto; }
+  :root[data-season] body.cashier-screen #pos-quick-sales .nyg.quick { width: 104px; height: 125px; justify-self: center; }
+  :root[data-season] body.cashier-screen #pos-grid[data-view="table"] { gap: 10px; }
+  :root[data-season] body.cashier-screen #pos-grid[data-view="table"] .pos-item.pos-row { padding-block: 5px; }
+}
+.pos-quick-entry { position: relative; }
+:root[data-season] #pos-quick-sales .pos-quick-count { display: grid; place-items: center; position: absolute; z-index: 3; top: -4px; right: 0; min-width: 25px; height: 25px; padding: 0 4px; border: 2px solid #fff; border-radius: 99px; background: #c62839; color: #fff; font-style: normal; font-weight: 800; font-size: 13px; line-height: 1; pointer-events: none; }
+:root[data-season] .ny-fly { display: block; position: fixed; z-index: 70; top: 0; left: 0; width: 34px; height: 37px; margin: -18px 0 0 -17px; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='50' height='54' viewBox='0 0 50 54'%3E%3Cdefs%3E%3CradialGradient id='s' cx='.34' cy='.28' r='.85'%3E%3Cstop offset='0' stop-color='%23d4edff'/%3E%3Cstop offset='.55' stop-color='%234a82c4'/%3E%3Cstop offset='1' stop-color='%23163562'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='25' cy='23' r='21' fill='url%28%23s%29' stroke='%23eaf6ff' stroke-width='1.4'/%3E%3Cpath fill='%231f7a58' d='M25 12l7 11h-3l6 10H15l6-10h-3z'/%3E%3Cpath fill='%23fff' d='M7 32c7-6 13 2 20-2s12-3 16 0c-3 7-10 11-18 11S10 39 7 32z'/%3E%3Cpath fill='%23fff' opacity='.85' d='M8 21c0-9 7-15 16-16-7 4-12 9-13 17-1 3-3 2-3-1z'/%3E%3Cpath fill='%238a5330' d='M12 40c7 5 19 5 26 0l4 11c-9 5-25 5-34 0z'/%3E%3Cpath fill='none' stroke='%23f2c658' stroke-width='3' stroke-linecap='round' d='M12.500 40.500c7 5 18 5 25 0'/%3E%3C/svg%3E") center / contain no-repeat; filter: drop-shadow(0 5px 6px rgba(0, 0, 0, .35)); }
+:root[data-season] .cart-fab::before { content: ""; position: absolute; top: -34px; right: 4px; width: 50px; height: 54px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='50' height='54' viewBox='0 0 50 54'%3E%3Cdefs%3E%3CradialGradient id='s' cx='.34' cy='.28' r='.85'%3E%3Cstop offset='0' stop-color='%23d4edff'/%3E%3Cstop offset='.55' stop-color='%234a82c4'/%3E%3Cstop offset='1' stop-color='%23163562'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='25' cy='23' r='21' fill='url%28%23s%29' stroke='%23eaf6ff' stroke-width='1.4'/%3E%3Cpath fill='%231f7a58' d='M25 12l7 11h-3l6 10H15l6-10h-3z'/%3E%3Cpath fill='%23fff' d='M7 32c7-6 13 2 20-2s12-3 16 0c-3 7-10 11-18 11S10 39 7 32z'/%3E%3Cpath fill='%23fff' opacity='.85' d='M8 21c0-9 7-15 16-16-7 4-12 9-13 17-1 3-3 2-3-1z'/%3E%3Cpath fill='%238a5330' d='M12 40c7 5 19 5 26 0l4 11c-9 5-25 5-34 0z'/%3E%3Cpath fill='none' stroke='%23f2c658' stroke-width='3' stroke-linecap='round' d='M12.500 40.500c7 5 18 5 25 0'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; transform-origin: 50% 90%; }
+:root[data-season] .cart-fab.ny-bump::before { animation: ny-sack .45s ease-out; }
+:root[data-season] .cart.ny-bump h3 { animation: ny-wiggle .45s ease-out; }
+@keyframes ny-sack { 30% { transform: scale(1.22, .88) rotate(-9deg); } 65% { transform: scale(.94, 1.1) rotate(7deg); } }
+@media (prefers-reduced-motion: reduce) { .nyg.shake .nyg-dome, .nyg.shake .nyg-flakes, :root[data-season] .cart-fab.ny-bump::before, :root[data-season] .cart.ny-bump h3 { animation: none; } }
