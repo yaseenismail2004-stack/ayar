@@ -1425,8 +1425,7 @@ th { background: color-mix(in srgb, var(--primary-soft) 35%, transparent); }
 @keyframes season-snowfall { 0% { transform: translateY(0); opacity: .8; } 82% { opacity: .8; } 100% { transform: translateY(480px); opacity: 0; visibility: hidden; } }
 
 /* شريط حلوى العيد على البطاقات، وثلج على الأزرار الرئيسية */
-:root[data-season] .stat, :root[data-season] .cart { position: relative; }
-:root[data-season] .cart { position: sticky; }
+:root[data-season] .stat { position: relative; }
 :root[data-season] .stat::before { content: ""; position: absolute; top: 0; left: 18px; right: 18px; height: 5px; border-radius: 0 0 5px 5px; background: repeating-linear-gradient(-45deg, #e0475b 0 7px, #fff 7px 14px); }
 :root[data-season] .stat .ic { position: relative; border-radius: 50%; background: #fff; color: #0f5b45; box-shadow: 0 0 0 3px #e0475b, 0 6px 12px rgba(0, 0, 0, .14); }
 :root[data-season] .stat .ic::before { content: ""; position: absolute; top: -9px; left: calc(50% - 7px); width: 14px; height: 7px; border-radius: 3px 3px 0 0; background: #f4b740; }
@@ -1435,7 +1434,7 @@ th { background: color-mix(in srgb, var(--primary-soft) 35%, transparent); }
 :root[data-season] #checkout::before, :root[data-season] #top-actions .btn.primary::before { content: ""; position: absolute; left: 6px; right: 6px; top: -1px; height: 10px; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='10' viewBox='0 0 60 10'%3E%3Cpath d='M0 0h60v3c-4 0-4 5-8 5s-4-4-9-4-4 6-9 6-4-6-9-6-4 4-8 4-4-5-8-5-5 2-9 2z' fill='%23fff'/%3E%3C/svg%3E") repeat-x left top / 60px 10px; }
 
 /* حروف المنتجات تصير كرات شجرة ملونة */
-:root[data-season] .main div.thumb { position: relative; border-radius: 50%; color: #fff; background: radial-gradient(circle at 32% 28%, #ff8b98, #c62839 70%); }
+:root[data-season] .main div.thumb { position: relative; height: auto; min-height: 0; aspect-ratio: 1; align-self: center; border-radius: 50%; color: #fff; background: radial-gradient(circle at 32% 28%, #ff8b98, #c62839 70%); }
 :root[data-season] .main tr:nth-child(3n+2) div.thumb, :root[data-season] .main .pos-item:nth-child(3n+2) div.thumb { background: radial-gradient(circle at 32% 28%, #6fd3a3, #0f6b4f 70%); }
 :root[data-season] .main tr:nth-child(3n) div.thumb, :root[data-season] .main .pos-item:nth-child(3n) div.thumb { background: radial-gradient(circle at 32% 28%, #ffe08a, #c98a12 70%); }
 :root[data-season] .main div.thumb::before { content: ""; position: absolute; top: -5px; left: calc(50% - 6px); width: 12px; height: 6px; border-radius: 3px 3px 0 0; background: #d9a23a; }
