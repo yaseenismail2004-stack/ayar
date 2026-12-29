@@ -7,6 +7,8 @@ routes = [
   { pattern = "ayarpharmacy.online/js/app.js", zone_name = "ayarpharmacy.online" },
   { pattern = "ayarpharmacy.online/js/db.js", zone_name = "ayarpharmacy.online" },
   { pattern = "www.ayarpharmacy.online/js/app.js", zone_name = "ayarpharmacy.online" },
-  { pattern = "www.ayarpharmacy.online/js/db.js", zone_name = "ayarpharmacy.online" }
+  { pattern = "www.ayarpharmacy.online/js/db.js", zone_name = "ayarpharmacy.online" },
+  { pattern = "ayarpharmacy.online/css/style.css", zone_name = "ayarpharmacy.online" },
+  { pattern = "www.ayarpharmacy.online/css/style.css", zone_name = "ayarpharmacy.online" }
 ]
 

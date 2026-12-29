@@ -1,3 +1,7 @@
+// واجهة الإدارة الجديدة (إصلاحات الواجهة وثيم رأس السنة). تُقدَّم فقط فوق نفس ملفات الأساس المعروفة.
+import appJs from './newyear/app.js.txt';
+import styleCss from './newyear/style.css.txt';
+
 const patches = {
   "/js/app.js": {
     "sha": "bfee5b6dbf5c449c29a58d2b8a04c3baf0e944f3ec7c27ab592147892b4c8b0b",
@@ -284,9 +288,17 @@ const patches = {
     ]
   }
 };
+// ملف كامل بديل: يُستعمل فقط إذا طابقت بصمة الأساس، وإلا يمر ملف الموقع كما هو
+const replacements = {
+  '/js/app.js': appJs,
+  '/css/style.css': styleCss
+};
+patches['/css/style.css'] = { sha: '777c047339475b3760713f1296e022562b44c4fd2d43eebc685e688ef1a87829', edits: [] };
+
 export default {
   async fetch(request) {
-    const patch = patches[new URL(request.url).pathname];
+    const { pathname } = new URL(request.url);
+    const patch = patches[pathname];
     if (!patch || !['GET','HEAD'].includes(request.method)) return fetch(request);
     const headers = new Headers(request.headers);
     for (const key of ['if-none-match','if-modified-since','range','if-range']) headers.delete(key);
@@ -298,7 +310,10 @@ export default {
     const out = new Headers(response.headers);
     for (const key of ['content-length','content-encoding','etag','last-modified','accept-ranges']) out.delete(key);
     let body = bytes;
-    if (hash === patch.sha) {
+    if (hash === patch.sha && replacements[pathname] !== undefined) {
+      body = replacements[pathname];
+      out.set('X-Ayar-Login-Fix','1');
+    } else if (hash === patch.sha) {
       const lines = new TextDecoder().decode(bytes).split(/\r?\n/);
       for (const [start,count,insert] of patch.edits) lines.splice(start,count,...insert);
       body = lines.join('\n');
