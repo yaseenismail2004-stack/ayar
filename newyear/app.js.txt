@@ -451,6 +451,7 @@ function alerts() {
     }
   }
   out.soon.sort((a, b) => a.d - b.d);
+  out.expired.sort((a, b) => a.d - b.d);
   const order = { critical: 0, attention: 1, info: 2 };
   out.items.sort((a, b) => order[a.severity] - order[b.severity] || a.p.name.localeCompare(b.p.name, 'ar'));
   return out;
@@ -742,6 +743,13 @@ function go() {
   renderPage();
 }
 
+// المنتجات كلها بالجهاز = نعرض القوائم فوراً، وإلا ننتظر الخادم
+const waitsForServer = () => DB.online && !DB.isOffline && !DB.productsComplete;
+// تنزيل بقية المنتجات بالخلفية بعد الدخول، حتى تفتح الأقسام بلا شاشة تحميل (عند الفشل يعيد القسم المحاولة)
+function preloadCatalog() {
+  setTimeout(() => { if (me && waitsForServer()) DB.ensureProductsComplete().catch(() => {}); }, 300);
+}
+
 // ---------- تسجيل الدخول ----------
 let pharmacyName = 'صيدلية أيار', firstRun = false, subscriptionWarning = null;
 function showSubscriptionWarning(info) {
@@ -830,7 +838,9 @@ async function startSession(user) {
   applyTheme();
   $('#login')?.remove(); $('.app').classList.remove('hidden');
   showSubscriptionWarning(subscriptionWarning);
+  dashEmployeeCache.clear();
   go();
+  preloadCatalog();
   return true;
 }
 async function logout() {
@@ -899,13 +909,13 @@ function renderDashboard(v, remoteSummary = null, remoteFailed = false) {
   previousEmployeeHost?.employeeObserver?.disconnect();
   const summaryRequest = ++dashboardSummaryRequest;
   const s = S(), historyReady = DB.salesHistoryReady;
-  const remote = DB.online && !DB.isOffline;
+  const remote = waitsForServer();
   const a = remote ? { soon: [], expired: [], low: [] } : alerts();
   const loadingSummary = remote && !remoteSummary && !remoteFailed;
   const soonItems = remoteSummary?.soon || a.soon;
   const expiredItems = remoteSummary?.expired || a.expired;
   const lowItems = remoteSummary?.low || a.low.map(p => ({ p, sellable: sellableQty(p) }));
-  const productCount = remoteSummary?.productTotal ?? (remote ? (loadingSummary ? '…' : '—') : DB.productCount);
+  const productCount = remoteSummary?.productTotal ?? (remote ? (loadingSummary ? '…' : '—') : DB.productsComplete ? s.products.length : DB.productCount);
   const soonCount = remoteSummary?.soonCount ?? (remote ? (loadingSummary ? '…' : '—') : a.soon.length);
   const issueCount = remoteSummary ? remoteSummary.lowCount + remoteSummary.expiredCount : remote ? (loadingSummary ? '…' : '—') : a.low.length + a.expired.length;
   const todaySales = historyReady ? s.sales.filter(x => localDay(x.date) === today()) : [];
@@ -974,10 +984,11 @@ async function loadReturnedEmployeeSales() {
   }
 }
 
+const dashEmployeeCache = new Map();
 async function loadDashboardEmployees(host, period = 'today') {
   const sequence = (host.employeeSequence || 0) + 1; host.employeeSequence = sequence;
   host.employeeCleanup?.forEach(dispose => dispose()); host.employeeCleanup = [];
-  host.textContent = 'جاري تحميل أداء الموظفين…';
+  host.innerHTML = dashEmployeeCache.get(period) || 'جاري تحميل أداء الموظفين…';
   try {
     const [{ employeeReport, dashboardEmployees }, archived] = await Promise.all([import('./employee-report.js'), loadReturnedEmployeeSales(), DB.ensureSalesHistory()]);
     if (!host.isConnected || current !== 'dashboard' || !isAdmin() || host.employeeSequence !== sequence) return;
@@ -989,6 +1000,7 @@ async function loadDashboardEmployees(host, period = 'today') {
       const percent = e.net === null || max <= 0 ? 0 : Math.max(0, e.net / max * 100), color = colors[i % colors.length];
       return `<div class="dash-employee-row"><div class="dash-employee-top"><span class="dash-employee-name"><span class="dash-employee-dot" style="background:${color}"></span><b>${esc(e.name)}</b>${e.active === false ? '<small>موقوف</small>' : e.former ? '<small>حساب سابق</small>' : ''}</span><b class="dash-employee-amount">${e.net === null ? 'غير متوفر' : money(e.net)}</b></div><div class="dash-employee-meta">${e.count} فاتورة</div><div class="dash-employee-track" aria-hidden="true"><div class="dash-employee-motion" data-percent="${percent}" data-color="${color}"><div class="dash-employee-fill" style="width:${percent}%;background:${color}"></div></div></div></div>`;
     }).join('')}</div>` : '<div class="empty">لا يوجد موظفون</div>';
+    dashEmployeeCache.set(period, host.innerHTML);
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     import('./employee-motion.js').then(({ mountEmployeeBar }) => {
       if (!host.isConnected || current !== 'dashboard' || host.employeeSequence !== sequence) return;
@@ -1013,7 +1025,7 @@ async function loadDashboardEmployees(host, period = 'today') {
 let alertCenterFilter = 'all', dashboardSummaryRequest = 0;
 let alertRequest = 0;
 function renderAlerts(v, data = null) {
-  const remote = DB.online && !DB.isOffline;
+  const remote = waitsForServer();
   if (!data && remote) {
     const request = ++alertRequest;
     v.innerHTML = `<section class="alerts-hero glass"><div><span class="stock-eyebrow">مراجعة يومية للمخزون والبيانات</span><h2>مركز التنبيهات</h2><p>جاري تحميل التنبيهات على دفعات…</p></div></section><div class="card glass empty" role="status"><span class="spinner"></span><div>جاري تحميل أول ${ALERT_PAGE_SIZE} تنبيه…</div></div>`;
@@ -1285,7 +1297,7 @@ async function loadPOSProducts() {
   const online = DB.online && !DB.isOffline;
   const pageOptions = { q: query.length >= 2 ? query : '', category: posCat === 'الكل' ? '' : posCat,
     offset: posPage * POS_PAGE_SIZE, limit: POS_PAGE_SIZE };
-  const cachedPage = online ? DB.cachedProductsPage(pageOptions) : null;
+  const cachedPage = online && !DB.productsComplete ? DB.cachedProductsPage(pageOptions) : null;
   if (cachedPage) {
     posPageRecords = cachedPage.products; posPageTotal = cachedPage.total;
   } else {
@@ -1302,7 +1314,7 @@ async function loadPOSProducts() {
   } catch (error) {
     if (request !== posPageRequest || current !== 'pos') return;
     posProductsLoading = false; posProductsError = error.message || 'تعذر تحميل منتجات الكاشير';
-    if (!cachedPage) { posPageRecords = []; posPageTotal = 0; }
+    if (!cachedPage && !DB.productsComplete) { posPageRecords = []; posPageTotal = 0; }
     drawGrid();
   }
 }
@@ -1311,7 +1323,8 @@ function loadPOSQuickSales() {
   const request = ++posQuickRequest;
   const cachedPage = DB.online && !DB.isOffline
     ? DB.cachedProductsPage({ quickSales: true, limit: 100 }) : null;
-  if (cachedPage) posQuickProducts = cachedPage.products;
+  if (DB.productsComplete) posQuickProducts = S().products.filter(product => product.quickSale === true);
+  else if (cachedPage) posQuickProducts = cachedPage.products;
   posQuickProductsLoading = true; posQuickProductsError = ''; drawQuickSales();
   posQuickProductsPromise = DB.loadProductsPage({ quickSales: true, limit: 100 }).then(page => {
     if (request !== posQuickRequest || current !== 'pos') return;
@@ -1381,12 +1394,16 @@ function editInvoiceExtraAmount() {
   };
 }
 function drawGrid() {
-  const list = posPageRecords;
+  if (DB.productsComplete && posProductsLoading && !posPageRecords.length) {
+    const all = filtered();
+    posPageRecords = all.slice(posPage * POS_PAGE_SIZE, (posPage + 1) * POS_PAGE_SIZE); posPageTotal = all.length;
+  }
+  const list = posPageRecords, waiting = posProductsLoading && !DB.productsComplete;
   const grid = $('#pos-grid');
   if (!grid) return;
   grid.dataset.view = posViewMode;
   const count = $('#pos-product-count');
-  if (count) count.textContent = posProductsLoading ? (posPageRecords.length ? 'آخر قائمة محفوظة — يجري تحديث المخزون والأسعار…' : 'جاري تحميل المنتجات…')
+  if (count) count.textContent = waiting ? (posPageRecords.length ? 'آخر قائمة محفوظة — يجري تحديث المخزون والأسعار…' : 'جاري تحميل المنتجات…')
     : posProductsError && posPageRecords.length ? 'تعذر تحديث القائمة؛ المعروض آخر بيانات محفوظة' : posSearchPrompt || `${posPageTotal.toLocaleString('ar-IQ')} منتج`;
   const pagination = $('#pos-pagination');
   if (pagination) {
@@ -1402,7 +1419,7 @@ function drawGrid() {
     button.setAttribute('aria-pressed', String(selected));
     button.classList.toggle('on', selected);
   });
-  const emptyMarkup = posProductsLoading
+  const emptyMarkup = waiting
     ? '<div class="empty glass" role="status" style="grid-column:1/-1"><span class="spinner"></span><div>جاري تحميل هذه الصفحة…</div></div>'
     : posSearchPrompt
       ? `<div class="empty glass" role="status" style="grid-column:1/-1">${esc(posSearchPrompt)}</div>`
@@ -1465,7 +1482,7 @@ function drawQuickSales() {
   if (!host) return;
   const products = ProductTools?.orderQuickSaleProducts(posQuickProducts, S().settings.quickSaleOrder)
     || posQuickProducts.filter(product => product.quickSale === true);
-  if (posQuickProductsLoading && !products.length) {
+  if (posQuickProductsLoading && !DB.productsComplete && !products.length) {
     host.innerHTML = '<div class="card glass small muted" role="status">جاري تحميل الاختصارات…</div>';
     host.closest('.pos')?.classList.remove('no-quick-sales');
     return;
@@ -1480,7 +1497,7 @@ function drawQuickSales() {
   host.innerHTML = products.length ? `<div class="card glass pos-quick-card"><section class="pos-quick-box" aria-labelledby="pos-quick-title">
     <div class="row between"><h3 id="pos-quick-title">السريعة</h3><div class="pos-quick-heading-meta">${posQuickProductsError
       ? '<button type="button" class="btn sm ghost" id="pos-quick-retry">تعذر التحديث • إعادة المحاولة</button>'
-      : `<small class="pos-quick-hint">${posQuickProductsLoading ? 'يجري تحديث القائمة…' : 'مرر للقائمة'}</small>`}<span class="badge">${products.length}</span></div></div>
+      : `<small class="pos-quick-hint">${posQuickProductsLoading && !DB.productsComplete ? 'يجري تحديث القائمة…' : 'مرر للقائمة'}</small>`}<span class="badge">${products.length}</span></div></div>
     <div class="pos-quick-grid" role="region" aria-label="المنتجات السريعة، مرر عمودياً لعرض البقية" tabindex="0">${products.map(product => {
       const details = ProductTools?.getSaleDetails(product, 'pack');
       if (product.isService === true) {
@@ -2042,7 +2059,7 @@ async function loadProductsList() {
   const online = DB.online && !DB.isOffline;
   const pageOptions = { q: query.length >= 2 ? query : '', category: prodCat, filter: prodFilter,
     offset: productsPage * PRODUCT_PAGE_SIZE, limit: PRODUCT_PAGE_SIZE };
-  const cachedPage = online ? DB.cachedProductsPage(pageOptions) : null;
+  const cachedPage = online && !DB.productsComplete ? DB.cachedProductsPage(pageOptions) : null;
   if (cachedPage) {
     productPageRecords = cachedPage.products; productPageTotal = cachedPage.total;
   } else {
@@ -2065,7 +2082,7 @@ async function loadProductsList() {
     return page;
   } catch (error) {
     if (request !== productPageRequest || current !== 'products') return null;
-    if (!cachedPage) { productPageRecords = []; productPageTotal = 0; }
+    if (!cachedPage && !DB.productsComplete) { productPageRecords = []; productPageTotal = 0; }
     productPageLoading = false; productPageError = error.message || 'تعذر تحميل المنتجات';
     drawProducts();
     return null;
@@ -2090,20 +2107,25 @@ function refreshProductListAfterChange() {
   drawProducts();
 }
 function drawProducts() {
-  const list = productPageRecords;
+  // المنتجات بالجهاز: نعرضها فوراً ورد الخادم يحدّثها بهدوء
+  if (DB.productsComplete && productPageLoading && !productPageRecords.length) {
+    const all = filteredProducts();
+    productPageRecords = all.slice(productsPage * PRODUCT_PAGE_SIZE, (productsPage + 1) * PRODUCT_PAGE_SIZE); productPageTotal = all.length;
+  }
+  const list = productPageRecords, waiting = productPageLoading && !DB.productsComplete;
   const selectable = list.filter(product => product.isService !== true);
   const categorySelect = $('#pcat');
   if (categorySelect) {
     categorySelect.innerHTML = `<option value="">كل الأصناف</option>${[...new Set([...S().categories, ...(DB.hasServiceProducts || S().products.some(product => product.isService === true) ? ['خدمات'] : [])])].map(category => `<option ${category === prodCat ? 'selected' : ''}>${esc(category)}</option>`).join('')}`;
   }
-  const empty = productPageLoading ? '<div class="empty" role="status"><span class="spinner"></span><div>جاري تحميل المنتجات…</div></div>'
+  const empty = waiting ? '<div class="empty" role="status"><span class="spinner"></span><div>جاري تحميل المنتجات…</div></div>'
     : productPageError ? `<div class="empty" role="alert"><div>${esc(productPageError)}</div><button class="btn sm primary" id="products-retry" type="button">إعادة المحاولة</button></div>`
       : DB.online && !DB.isOffline && prodQuery.trim().length === 1 ? '<div class="empty" role="status">اكتب حرفين على الأقل حتى نبحث بالخادم.</div>'
         : DB.isOffline && !DB.offlineProductsComplete ? '<div class="empty" role="status">هذه نسخة جزئية محفوظة دون إنترنت؛ اتصل بالإنترنت للبحث عن بقية المنتجات.</div>'
           : `<div class="empty">${I.box}<div>لا توجد منتجات مطابقة</div></div>`;
   const statusNotice = productPageError && list.length
     ? `<div class="small text-danger" role="alert" style="padding:8px">تعذر تحديث القائمة؛ المعروض آخر بيانات محفوظة وقد لا تشمل آخر التعديلات. ${esc(productPageError)} <button class="btn sm ghost" id="products-retry" type="button">إعادة المحاولة</button></div>`
-    : productPageLoading && list.length ? '<div class="small muted" role="status" style="padding:8px">المعروض آخر قائمة محفوظة — يجري تحديثها من الخادم…</div>' : '';
+    : waiting && list.length ? '<div class="small muted" role="status" style="padding:8px">المعروض آخر قائمة محفوظة — يجري تحديثها من الخادم…</div>' : '';
   $('#ptable').innerHTML = statusNotice + (list.length ? `<table class="products-table"><thead><tr><th><input type="checkbox" id="prod-select-all" ${selectable.length ? '' : 'disabled'} aria-label="تحديد منتجات الصفحة الحالية"></th><th></th><th>المنتج</th><th class="col-code">الباركود</th><th>الصنف</th><th>السعر</th><th>الكمية</th><th>الدفعات / التواريخ</th><th></th></tr></thead><tbody>
     ${list.map(p => {
       const total = stockOf(p), sellable = sellableQty(p), low = sellable <= lowStockLimit(p);
